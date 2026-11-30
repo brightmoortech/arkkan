@@ -207,7 +207,7 @@ def test_s5_015_write_help(
         _cli._main([group, command, flag])
     assert error.value.code == 0
     captured = capsys.readouterr()
-    assert f"usage: arkkan {group} {command}" in captured.out
+    assert f"\nUsage\n\n  arkkan {group} {command}" in captured.out
     assert "-j" in captured.out
     assert captured.err == ""
 

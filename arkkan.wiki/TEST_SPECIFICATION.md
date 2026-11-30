@@ -450,7 +450,7 @@ local boundary tests, not PostgreSQL write or authorization evidence.
 ### Work Package 3: Lifecycle and deletion commands
 
 `tests/unit/test_cli_lifecycle.py` adds 128 cases with public API doubles and
-blocked database connections. The cumulative inventory is 931 unit cases,
+blocked database connections. The cumulative inventory at WP3 is 931 unit cases,
 including 339 CLI cases. All 16 command mappings now have local coverage;
 actual lifecycle policy, persistence and authorization through the executable
 are covered by WP4, not evidence established by these doubles.
@@ -473,7 +473,7 @@ and output, explicit staging settings and temporary password files. The shared
 staging guard runs before setup, each invocation and database inspection/cleanup.
 The fixture resets known application objects and roles and removes its temporary
 credential file; it does not modify operator credentials. No API/driver doubles
-are used. The inventory is 931 unit, 85 integration and five e2e cases; WP5
+are used. The WP4 inventory is 931 unit, 85 integration and five e2e cases; WP5
 performs cumulative regression. Consult the execution report for actual outcomes.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
@@ -483,3 +483,70 @@ performs cumulative regression. Consult the execution report for actual outcomes
 | S5-027 | CLI / role authorization and password-file use | `test_s5_027_reader_denial_and_authentication`: all 12 write operations are denied to the reader without changes; human/JSON errors use correct streams; missing password file causes sanitized connection failure and restored credentials recover normal API behavior. |
 | S5-028 | CLI / local input failures | `test_s5_028_local_failures_preserve_database`: invalid UTF-8 from file/stdin and an invalid force option exit 2, preserve input/database contents and exclude content from diagnostics. |
 | S5-029 | CLI / database failure and transactional integrity | `test_s5_029_database_failure_rolls_back`: injected version insertion failure rolls back resource creation, sanitizes diagnostics and recovers after guarded removal of the test trigger/function. |
+
+
+### Independent audit corrections: CLI-001 and CLI-002
+
+The 2026-11-29 correction adds 74 unit executions in six functions, S5-030–035,
+bringing the inventory to 1,005 unit, 85 integration and five e2e executions
+(176 functions). Historical package counts above remain unchanged. Every e2e
+CLI invocation now starts with `PYTHONIOENCODING=ascii`; S5-025 verifies actual
+Unicode content/JSON, and S5-028 also rejects both password argument forms
+without disclosure or data changes. No database safety guard is changed.
+
+| ID | Requirement / acceptance criterion | Test and expected outcome |
+|---|---|---|
+| S5-030 | CLI / no password flag; Security / credential confidentiality | `test_s5_030_password_diagnostics`: installed executable rejects separate and equals password forms at root, both groups and all 16 operations; exit 2, no stdout or password disclosure, useful password-file guidance. |
+| S5-031 | CLI / nested validation before API; Security | `test_s5_031_nested_password_errors`: password arguments preceding nested commands, mixed syntax errors and extra tokens after `--` remain confidential; no public API is called. |
+| S5-032 | CLI / preserve literal identifiers | `test_s5_032_password_like_literal`: legitimate password-like slugs after `--` are passed unchanged; diagnostic protection does not introduce value validation. |
+| S5-033 | CLI / exact content, complete JSON, streams and exit codes | `test_s5_033_unicode_subprocess_output`: ASCII, Latin-1 and ASCII/backslashreplace process settings with UTF-8 mode/coercion disabled preserve UTF-8 Unicode/BOM/CRLF/whitespace/empty content, metadata, complete success/error JSON, stream routing and success/API-error exits. |
+| S5-034 | CLI / predictable local diagnostics; Coding Conventions / safe errors | `test_s5_034_closed_output_pipe`: small buffered and large output plus help to a closed pipe exit 2 without traceback, shutdown diagnostics or content disclosure; warn that writes may already have committed. |
+| S5-035 | CLI / predictable local diagnostics; Coding Conventions / safe errors | `test_s5_035_closed_output_descriptor`: closed stdout or stderr descriptors exit 2 without traceback, sensitive diagnostics or interpreter-flush exit 120; report safely when stderr is available. |
+
+These are requirement mappings, not new requirements. The execution report
+retains the independent audit's REQ/CAP checklist, scoring and limitations.
+
+### CLI help conventions
+
+The following CLI help regression cases in `tests/unit/test_cli.py` validate
+`CODING_CONVENTIONS.md`, Section 11, against the existing operational command
+contract in `TECHNICAL_REQ.md`, CLI (Phase 1). They do not require PostgreSQL.
+The help layout change does not introduce a program-version option; existing
+resource-version arguments retain their meanings.
+
+| ID | Requirement / acceptance criterion | Test and expected outcome |
+|---|---|---|
+| S5-036 | CLI help at every command level; Coding Conventions / Help Layout Standard | `test_s5_036_help_layout`: verify root, both groups and all 16 operations; both help aliases produce identical output at narrow and wide terminal widths, with approved section order, indentation, spacing, lowercase product naming, complete command and option inventories, no database/API work, and successful exit. |
+| S5-037 | Coding Conventions / Option Description Guidelines; CLI command and output contracts | `test_s5_037_help_semantics`: verify command-specific descriptions, required arguments, accepted values, defaults, retrieval fallback, metadata clearing, content input, lifecycle restrictions, destructive consequences, role prerequisites, output and exit codes for all 16 operations. |
+
+## Staging orchestration utility
+
+The cases in `tests/unit/test_stage_orchestration.py` map to Technical Requirements / Environment Architecture / Staging Orchestration (Operator Utility). They use temporary Git repositories, synthetic configuration, temporary storage and test doubles for provisioning and database identity. They do not contact Docker or PostgreSQL or delete real staging storage. Real macOS bootstrap, provisioning, rebuild and complete staging validation remain separate operator verification.
+
+| ID | Requirement / acceptance criterion | Test and expected outcome |
+|---|---|---|
+| OPS-001 | Help, version and arguments | `test_ops_001_help_version_and_invalid_options`: both aliases work without repository access; invalid selection exits 2. |
+| OPS-002 | Default remote revision, preparation-only, logs | `test_ops_002_default_preparation`: fetch latest origin/main, detach exact commit, retain configuration, run setup/check and verified initialization without tests and record a private log. |
+| OPS-003 | Explicit revision | `test_ops_003_revision_selection`: select branch, tag and exact commit. |
+| OPS-004 | All suites and failure continuation | `test_ops_004_all_suites_continue_after_failure`: continue after failed and collection-error suites; return failure. |
+| OPS-005 | Selected suites and skip handling | `test_ops_005_select_suites_and_reject_skips`: execute the selected suite; skipped case makes run unsuccessful. |
+| OPS-006 | Preparation safety | `test_ops_006_preparation_failure_stops_tests`: setup, check, initialization or rebuild failure prevents test execution. |
+| OPS-007 | Unsafe targets and invalid revision | `test_ops_007_unsafe_or_invalid_target`: reject development checkout or identity, dirty checkout, repository-local logs and unresolved revision before preparation. |
+| OPS-008 | Preserve local configuration | `test_ops_008_log_and_checkout_protection`: reject revisions tracking local configuration before switching. |
+| OPS-009 | Concurrent orchestration | `test_ops_009_lock_prevents_concurrent_runs`: reject a second orchestration run for the same checkout. |
+| OPS-010 | Bootstrap compatibility | `test_ops_010_bootstrap_default_and_skip`: default runs unit tests; optional skip still installs/checks dependencies. |
+| OPS-011 | Confirmed rebuild | `test_ops_011_rebuild_confirmed_only_stage_deleted`: remove only the verified container and temporary staging cluster, preserve unrelated storage. |
+| OPS-012 | Rebuild safety | `test_ops_012_rebuild_refuses_unsafe_targets`: reject declined confirmation, identity failure, production, unrelated files, changed target and symlinked storage. |
+| OPS-013 | Fresh provisioning | `test_ops_013_missing_storage_no_destruction`: no deletion or confirmation when no existing cluster exists. |
+| OPS-014 | Interactive confirmation | `test_ops_014_noninteractive_confirmation_rejected`: refuse noninteractive rebuild. |
+| OPS-015 | Execution logging | `test_ops_015_child_output_and_exit_status`: retain actual child stdout, stderr, Unicode and exit status. |
+| OPS-016 | Rebuild sequencing | `test_ops_016_rebuild_then_provision`: provision, verify and initialize after successful rebuild. |
+| OPS-017 | Safety verification between suites | `test_ops_017_stop_after_safety_failure_between_suites`: stop before subsequent suite on check failure. |
+| OPS-018 | Repository identity | `test_ops_018_reject_different_origin`: reject a checkout with a different origin URL. |
+| OPS-019 | Bootstrap failure | `test_ops_019_bootstrap_failure_aborts`: do not provision or test after failed bootstrap. |
+| OPS-020 | Missing test evidence | `test_ops_020_missing_junit_evidence`: missing or empty JUnit report cannot establish success. |
+| OPS-021 | Individual suite selection and initialization order | `test_ops_021_individual_suite_after_initialization`: each individual suite runs only after the selected revision’s initializer succeeds. |
+| OPS-022 | Removed options | `test_ops_022_removed_options`: reject `--test` and `--checkout` with exit status 2. |
+| OPS-023 | Missing database preparation scripts | `test_ops_023_missing_initializer_prevents_rebuild`: reject a revision missing the initializer or environment manager before any rebuild operation. |
+| OPS-024 | Rebuild initialization failure | `test_ops_024_rebuild_initialization_failure_stops_tests`: stop before tests if initialization fails after rebuild. |
+| OPS-025 | Help content and layout | `test_ops_025_help_contract`: verify the complete approved help text, lowercase product name, section and option spacing, leading and trailing blank lines, identical alias output across terminal widths, and consistency with registered options and parser defaults. |

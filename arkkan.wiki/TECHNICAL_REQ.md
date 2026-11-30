@@ -102,6 +102,69 @@ python scripts/manage_environment.py check
 
 Comprehensive solution health checks, structured health reports, recovery diagnostics, and controlled recovery routines are backlog items; their implementation phase remains to be determined consistently with the Roadmap. Do not implement them in Stage 2.
 
+### Staging Orchestration (Operator Utility)
+
+#### Purpose
+
+Prepare the `arkkan` staging environment for a selected version and optionally execute automated tests. Provide a macOS-compatible operator utility in the development checkout.
+
+#### Command and Options
+
+Run `scripts/stage.py` from the development checkout using its Python environment:
+
+```bash
+.venv/bin/python scripts/stage.py [OPTIONS]
+```
+
+| Option | Purpose | Default |
+|---|---|---|
+| `--revision REVISION` | Select the Git commit, branch or tag to deploy to staging. | Latest commit on `origin/main` |
+| `--stage-dir DIRECTORY` | Specify the local staging repository. | `~/development/stage/arkkan` |
+| `--suite {all,unit,integration,e2e}` | Select automated tests; `all` executes all three suites. | Prepare staging without testing |
+| `--rebuild` | Recreate the staging PostgreSQL instance with empty persistent storage and initialize the application database. | Reuse the existing PostgreSQL instance and apply pending migrations |
+| `--log-dir DIRECTORY` | Specify the directory for execution logs outside repositories. | `~/development/logs/arkkan/stage/` |
+| `-h`, `--help` | Display help. | — |
+| `-v`, `--version` | Display the utility version. | — |
+
+Follow the Command-Line Interface Conventions in `CODING_CONVENTIONS.md` for help layout, option descriptions and help/version validation.
+
+#### Environment Preparation
+
+- Require an existing, independently configured staging checkout. Do not modify development source or silently discard staging changes; use a clean staging checkout.
+- Fetch `origin` before resolving the selected revision. Deploy the resolved commit to staging in detached HEAD mode.
+- Reuse the project bootstrap, selected revision's pinned dependencies, environment provisioning and verification mechanisms. Do not execute tests during preparation.
+
+#### Database Initialization
+
+- Reuse the existing staging PostgreSQL instance unless `--rebuild` is specified.
+- After provisioning and verifying staging, execute `scripts/init_db.py --apply` from the selected revision, whether or not `--rebuild` is specified. Create or update required database objects and mandatory seed data according to the Initialization (Phase 1) contract.
+- Require successful initialization and final migration verification before executing any tests.
+
+#### Database Rebuild
+
+- Permit permanent deletion of staging PostgreSQL storage only as an explicitly requested operator action using `--rebuild`.
+- Verify the designated local container, configured storage, database and independently stored `staging` identity before requesting interactive confirmation. Revalidate the target after confirmation.
+- Remove only the verified staging container and permanently delete only its verified PostgreSQL storage. Retain no backup.
+- Provision and verify a fresh staging PostgreSQL instance, then initialize the application database as specified above. Before tests run, the initialized database contains mandatory seed data but no user-created resources.
+- Development and production storage, credentials and unrelated infrastructure must not be affected. Ordinary provisioning, container recreation tests and test cleanup must preserve persistent storage.
+
+#### Test Execution
+
+- Execute tests only when `--suite` is specified. Preserve the mandatory staging safety guard and fixture isolation.
+- Test fixtures continue to manage their own setup and cleanup.
+- Report actual test outcomes, including incomplete or skipped tests.
+
+#### Execution Logging
+
+- Automatically retain execution evidence outside repositories in the configured log directory.
+- Include the resolved commit, timestamps, executed commands, suite results and final exit status. Protect logs and credentials.
+
+#### Failure Handling
+
+- Stop on preparation, initialization, staging safety or interruption failures. If a rebuild target cannot be verified, confirmation is declined or any rebuild step fails, stop without attempting automatic recovery.
+- Continue after individual test suite failures, subject to the staging safety and interruption requirements. Report the combined result.
+- Return exit status `0` for success, `1` for execution failure or declined rebuild, `2` for invalid arguments, and `130` for interruption.
+
 ## Data Architecture
 
 ### Data Inventory
@@ -120,7 +183,7 @@ Comprehensive solution health checks, structured health reports, recovery diagno
 
 ### Data Storage and Persistence
 
-All containers must be disposable. Removing and recreating a container must not lose persistent data, database roles, environment identity or configuration. Reproduce containers from version-controlled definitions and pinned images; keep persistent data, environment configuration and credentials outside containers.
+All containers must be disposable. Removing and recreating a container must not lose persistent data, database roles, environment identity or configuration, except for the explicitly confirmed staging storage rebuild defined under Staging Orchestration (Operator Utility). Reproduce containers from version-controlled definitions and pinned images; keep persistent data, environment configuration and credentials outside containers.
 
 Bind-mount PostgreSQL storage from an externally configured `POSTGRES_DATA_DIR` into the pinned PostgreSQL image's supported persistent storage location. Development and staging must use independent storage directories outside their software checkouts, under the following local directory convention:
 
@@ -130,7 +193,7 @@ Bind-mount PostgreSQL storage from an externally configured `POSTGRES_DATA_DIR` 
 | Staging | `Development/data/arkkan/stage/postgres/` |
 | Production | Operator-defined persistent location; may be `mnt/postgres/` within a persistent deployment directory |
 
-`Development/` denotes the local workspace root, not a hardcoded application path. Resolve the configured storage location independently of disposable containers and, for development and staging, independently of software checkouts. Production storage layout is finalized during deployment planning; upgrades must not remove its persistent storage. Do not share storage between PostgreSQL instances. Environment management must never automatically delete persistent storage.
+`Development/` denotes the local workspace root, not a hardcoded application path. Resolve the configured storage location independently of disposable containers and, for development and staging, independently of software checkouts. Production storage layout is finalized during deployment planning; upgrades must not remove its persistent storage. Do not share storage between PostgreSQL instances. Environment management must never automatically delete persistent storage. Only the explicitly requested and confirmed staging storage rebuild defined under Staging Orchestration (Operator Utility) permits permanent deletion of verified staging PostgreSQL storage.
 
 ### Data Flows
 
@@ -162,7 +225,7 @@ Keep this schema independent of `arkkan` and `arkkan_api` so that application in
 
 ### Data Lifecycle
 
-Resource Metadata and Resource Versions follow the creation, modification, state transition and deletion contracts specified in the `arkkan` Schema and API sections. PostgreSQL is the authoritative store. Application initialization seeds protected resource types without overwriting administrator-edited descriptions. Staging tests establish and reset application schema and test data to known states as required; they must preserve environment identity. Persistent storage is not disposable merely because its container is disposable. Audit log data lifecycle and retention remain to be specified in Phase 3.
+Resource Metadata and Resource Versions follow the creation, modification, state transition and deletion contracts specified in the `arkkan` Schema and API sections. PostgreSQL is the authoritative store. Application initialization seeds protected resource types without overwriting administrator-edited descriptions. Staging tests establish and reset application schema and test data to known states as required; they must preserve environment identity. Persistent storage is not disposable merely because its container is disposable. Staging PostgreSQL storage may be discarded only through the explicitly requested and confirmed rebuild defined under Staging Orchestration (Operator Utility); automated tests and cleanup must preserve persistent storage. Audit log data lifecycle and retention remain to be specified in Phase 3.
 
 ### Backup and Recovery
 

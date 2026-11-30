@@ -1,8 +1,8 @@
 # Arkkan development handover
 
-**Date:** 2026-11-26
+**Date:** 2026-11-29
 
-**Resume point:** Stage 5 WP1–WP6 complete; ready for owner CLI validation and acceptance.
+**Resume point:** Stage 5 WP1–WP6 complete; independent CLI audit corrections under validation.
 Stage 4 acceptance is deferred until owner CLI testing.
 
 **Audience:** A new development chat continuing the existing project.
@@ -246,24 +246,42 @@ handover, the report and registry. All six packages are complete; Stage 5 is
 ready for owner acceptance. No application or test changes were needed.
 Owner validation and Stage 4/5 acceptance remain pending; Stage 6 is not authorized.
 
+### Independent CLI audit follow-up (2026-11-29)
+
+The owner supplied two reproduced major findings at `88722af`: CLI-001 exposed
+rejected password arguments, and CLI-002 failed Unicode output under ASCII stdout.
+Both were independently reproduced on pinned Python 3.12.10. Correction `acfdab6`
+sanitizes password-related parser errors at every level while preserving valid
+literal arguments, sets CLI output to UTF-8, and handles write/flush failures
+without sensitive diagnostics or automatic retries. All 16 operations, SQL,
+public API contracts and dependencies are unchanged. Tests add S5-030–035;
+existing real CLI workflows now start with ASCII process output configuration.
+See the Stage 5 report for execution outcomes, source/document audits and the
+owner's 28-item forward / 24-item reverse assessment checklist.
+
+The earlier request to configure development/staging CLI access without repeated
+exports remains pending; no launcher/profile implementation has been made.
+Address it after this audit correction, without conflating it with Stage 6 or
+system-wide distribution. No Stage 4/5 owner acceptance has been supplied.
+
 ## 2. Repository checkpoints and delivery
 
 - Development: `/Users/haitham/development/develop/arkkan`, branch `main`.
-- Remote `origin/main` was pushed through Stage 5 WP5 documentation, `a625d4c`.
-  WP6 documentation will be a separate local checkpoint until a push is requested.
+- Remote `origin/main` was pushed through WP6 documentation, `88722af`.
+  Audit correction checkpoint `acfdab6` remains local pending an explicit push request.
 - Pushed Stage 4 WP5 test commits are: `79105de`, `b663ad8`, and
   `7e7d5befb5abcdb7f5175acb93ca5c820f457f1e`. The last changes only the rollback
   integration test's helper transactions. Application source, SQL and configuration
   are identical across these checkpoints.
-- Staging: `/Users/haitham/development/stage/arkkan`, detached at `44a10aa` for
-  Stage 5 WP5 cumulative regression. Earlier Stage 4 runs and their revisions remain
+- Staging: `/Users/haitham/development/stage/arkkan`, detached at `acfdab6` for
+  CLI audit correction regression; WP5 cumulative regression ran at `44a10aa`. Earlier Stage 4 runs and their revisions remain
   recorded above; they are not evidence of current cumulative regression.
 - Stage 3 historical tested implementation:
   `da6d921758f07356a5fefa340ad63678a09b88d6`; documentation closeout:
   `f092375f095c59d1b7ad942c323b98e401221ad3`. Both were pushed. Later commits
   recorded owner acceptance and the Stage 4 packages above.
-- An unrelated local table-formatting edit in `arkkan.wiki/TECHNICAL_REQ.md`
-  remains excluded from WP5 and WP6. Preserve it on resumption.
+- The working tree was clean at the start of the audit correction; no requirements
+  were modified for these defects.
 
 The owner prefers repository commits as delivery. Do not produce replacement
 ZIPs unless requested. The earlier ZIP-based handover workflow is obsolete.

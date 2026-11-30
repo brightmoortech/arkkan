@@ -71,7 +71,7 @@ def test_s5_002_help(
         _cli._main([*prefix, flag])
     assert error.value.code == 0
     captured = capsys.readouterr()
-    assert "usage: arkkan" in captured.out
+    assert "\nUsage\n\n  arkkan" in captured.out
     assert captured.err == ""
 
 
@@ -192,7 +192,7 @@ def test_s5_008_installed_entry_point(tmp_path: Path) -> None:
         cwd=tmp_path, env=environment, capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0
-    assert "usage: arkkan resource get" in result.stdout
+    assert "\nUsage\n\n  arkkan resource get" in result.stdout
     assert "-m MODE" in result.stdout
     assert result.stderr == ""
 
@@ -358,3 +358,166 @@ def test_s5_035_closed_output_descriptor(descriptor: int, tmp_path: Path) -> Non
         assert b"Cannot write command output" in result.stderr
     else:
         assert result.stderr == b""
+
+
+# The public command inventory comes from TECHNICAL_REQ's CLI command table,
+# independently of the renderer's action metadata.
+_HELP_OPTIONS = [
+    ((), {"COMMAND"}),
+    (("resource",), {"COMMAND"}),
+    (("type",), {"COMMAND"}),
+    (("resource", "get"), {"SLUG", "-j", "-v VERSION", "-m MODE"}),
+    (("resource", "list"), {"-t TYPE", "-j"}),
+    (("resource", "default"), {"SLUG", "-j"}),
+    (("resource", "info"), {"SLUG", "-j"}),
+    (("resource", "add"), {
+        "SLUG", "VERSION", "-t TYPE", "-n NAME", "-d DESCRIPTION",
+        "-i VERSION_INFO", "-s STATE", "-f FILE", "-j",
+    }),
+    (("resource", "update"), {
+        "SLUG", "-v VERSION", "-n NAME", "--clear-name", "-d DESCRIPTION",
+        "--clear-description", "-i VERSION_INFO", "--clear-info", "-j",
+    }),
+    (("resource", "delete-version"), {"SLUG", "-v VERSION", "-j"}),
+    (("resource", "delete-obsolete"), {"SLUG", "-j"}),
+    (("resource", "cleanup"), {"-j"}),
+    (("resource", "delete"), {"SLUG", "-j"}),
+    (("resource", "state"), {"SLUG", "-v VERSION", "-s STATE", "-F", "-j"}),
+    (("resource", "state-all"), {"SLUG", "-s STATE", "-j"}),
+    (("resource", "state-matching"), {"SLUG", "-g STATE", "-s STATE", "-j"}),
+    (("type", "add"), {"TYPE", "-d DESCRIPTION", "-j"}),
+    (("type", "update"), {"TYPE", "-d DESCRIPTION", "--clear-description", "-j"}),
+    (("type", "delete"), {"TYPE", "-j"}),
+]
+
+
+@pytest.mark.parametrize("prefix,expected_options", _HELP_OPTIONS)
+def test_s5_036_help_layout(
+    prefix: tuple[str, ...], expected_options: set[str],
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    doubles = [Mock() for _ in arkkan.__all__]
+    for name, double in zip(arkkan.__all__, doubles):
+        monkeypatch.setattr(arkkan, name, double)
+    for name in ("PGDATABASE", "PGUSER", "PGPASSFILE"):
+        monkeypatch.delenv(name, raising=False)
+    outputs = []
+    for width in ("40", "120"):
+        monkeypatch.setenv("COLUMNS", width)
+        for flag in ("-h", "--help"):
+            with pytest.raises(SystemExit) as error:
+                _cli._main([*prefix, flag])
+            assert error.value.code == 0
+            captured = capsys.readouterr()
+            assert captured.err == ""
+            outputs.append(captured.out)
+    output = outputs[0]
+    assert all(candidate == output for candidate in outputs)
+    assert not any(double.called for double in doubles)
+    assert output.startswith("\nUsage\n\n  arkkan")
+    assert output.endswith("\n\n") and not output.endswith("\n\n\n")
+    assert not output.startswith("\n\n")
+    assert "Arkkan" not in output
+    assert all(line == line.rstrip() and "\t" not in line for line in output.splitlines())
+    sections = output[1:-2].split("\n\n\n")
+    assert [section.splitlines()[0] for section in sections] == [
+        "Usage", "Purpose", "Options", "Prerequisites", "Failure Handling", "Exit Codes",
+    ]
+    for section in sections:
+        lines = section.splitlines()
+        assert lines[1] == ""
+        assert all(not line or line.startswith("  ") for line in lines[2:])
+        assert all(not line or set(line.strip()) != {"-"} for line in lines[2:])
+    option_lines = sections[2].splitlines()
+    entries = set()
+    for index, line in enumerate(option_lines):
+        if line.startswith("  ") and not line.startswith("   "):
+            assert option_lines[index - 1] == ""
+            assert option_lines[index + 1].startswith("    ")
+            assert option_lines[index + 1].strip()
+            entries.add(line.strip())
+    assert entries == expected_options | {"-h, --help"}
+    if "COMMAND" in expected_options:
+        expected_commands = {
+            (): {"resource", "type"},
+            ("resource",): {
+                "get", "list", "default", "info", "add", "update",
+                "delete-version", "delete-obsolete", "cleanup", "delete",
+                "state", "state-all", "state-matching",
+            },
+            ("type",): {"add", "update", "delete"},
+        }[prefix]
+        assert {
+            line.strip() for line in option_lines
+            if line.startswith("      ") and not line.startswith("       ")
+        } == expected_commands
+
+
+@pytest.mark.parametrize("prefix,expected", [
+    (("resource", "get"), (
+        "Only enabled and enabled_default versions are available for retrieval.",
+        "Empty content is a successful result.",
+        "Default: Retrieved content only, without metadata or added newlines.",
+        "Default: Retrieve only the default version.",
+        "Requires -v.",
+        "strict Retrieve only the specified version.",
+        "version_priority Use specified version if available; else default.",
+        "default_priority Use default if available; else specified version.",
+        "Default: strict when -v is supplied.",
+        "Return an error if no version qualifies.",
+    )),
+    (("resource", "list"), ("regardless of their number of versions or version states", "Required.")),
+    (("resource", "default"), ("without retrieving its content", "resource or its default is absent")),
+    (("resource", "info"), ("Includes disabled and obsolete versions, but not version content." ,)),
+    (("resource", "add"), (
+        "Content cannot be changed after creation", "unique within the resource",
+        "Required for a new resource", "must match the existing type",
+        "Default: Use the existing type", "Ignored for an existing resource.",
+        "disabled, enabled, or enabled_default", "demotes the previous default to enabled",
+        "Default: disabled.", "UTF-8 file", "Use - to read standard input", "Default: Empty content.",
+    )),
+    (("resource", "update"), (
+        "Supply at least one field to set or clear", "omitted fields remain unchanged",
+        "Required with -i or --clear-info; invalid without either.",
+        "An empty string is retained as an empty value.",
+        "Clear the resource display name (set it to null).", "Cannot be combined with -n.",
+        "Clear the resource description (set it to null).", "Cannot be combined with -d.",
+        "Clear the version information (set it to null). Requires -v.",
+    )),
+    (("resource", "delete-version"), ("Permanently delete one obsolete resource version", "Preserve its resource definition")),
+    (("resource", "delete-obsolete"), ("Permanently delete all obsolete versions", "Preserve its resource definition")),
+    (("resource", "cleanup"), ("Permanently delete obsolete versions across all resources", "Preserve all resource definitions")),
+    (("resource", "delete"), ("no versions or all its versions are obsolete", "resource type is preserved")),
+    (("resource", "state"), (
+        "Selecting enabled_default demotes the previous default to enabled.",
+        "enabled -> enabled_default, disabled", "enabled_default -> enabled, disabled",
+        "disabled -> enabled, enabled_default, obsolete", "obsolete -> disabled",
+        "Allow the default version to lose its default status without a replacement.",
+        "Does not override any other state transition or lifecycle rule.",
+    )),
+    (("resource", "state-all"), ("every version of a resource in one transaction", "Reject the entire operation", "current default would be removed")),
+    (("resource", "state-matching"), ("versions that match the source state", "Reject the entire operation", "demotes the previous default to enabled", "No matching versions is a successful result")),
+    (("type", "add"), ("unique, immutable slug", "Default: No description.")),
+    (("type", "update"), ("Specify exactly one of -d or --clear-description.", "An empty string is retained as an empty value.", "Clear the resource type description (set it to null).")),
+    (("type", "delete"), ("Permanently delete an unused administrator-created resource type.", "System types and types referenced by resources cannot be deleted.")),
+])
+def test_s5_037_help_semantics(
+    prefix: tuple[str, ...], expected: tuple[str, ...],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as error:
+        _cli._main([*prefix, "--help"])
+    assert error.value.code == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    normalized = " ".join(captured.out.split())
+    for phrase in expected:
+        assert phrase in normalized
+    assert "Write the complete API response as JSON to standard output." in normalized
+    assert "0 Successful execution 1 API, authorization or database failure 2 Invalid arguments, local input or output failure" in normalized
+    if prefix in (("resource", "get"), ("resource", "list"), ("resource", "default"), ("resource", "info")):
+        assert "Use arkkan_user or arkkan_admin." in normalized
+        assert "committed database changes" not in normalized
+    else:
+        assert "Use arkkan_admin for administrative operations." in normalized
+        assert "An output failure does not undo committed database changes." in normalized

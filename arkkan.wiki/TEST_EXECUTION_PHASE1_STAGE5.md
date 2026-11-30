@@ -2,7 +2,7 @@
 
 ## Phase 1, Stage 5: CLI
 
-**Status:** WP1–WP6 complete; ready for owner acceptance. This is the final
+**Status:** WP1–WP6 complete; independent audit corrections under validation. This is the final
 Stage 5 execution report. Stage 4 acceptance is deferred until owner CLI testing.
 The owner explicitly authorized Stage 5; no owner acceptance or manual test
 results are claimed.
@@ -334,3 +334,106 @@ fresh-setup and complete Phase 1 validation remain separate, unauthorized work.
 WP4/WP5 reset staging application fixtures;
 development database contents were not changed. Linux execution and owner manual
 validation are not established by these macOS tests.
+
+
+## 10. Independent audit corrections (2026-11-29)
+
+The owner supplied CLI-001 (major credential disclosure) and CLI-002 (major
+Unicode output failure) against `88722af02ec815b8ae612856f923bed532165356`.
+The independent run reported 338 unit passes and one deselection on Python
+3.13.5, with no PostgreSQL rerun. These are owner-supplied results, not this
+assistant's executions. Both defects reproduced independently on Python 3.12.10:
+separate/equals `--password` forms echoed a dummy value on stderr with exit 2;
+human and JSON Unicode content under ASCII stdout exited 1 with UnicodeEncodeError.
+
+| Finding | Root cause | Correction and traceability |
+|---|---|---|
+| CLI-001 | argparse includes rejected values in errors; prior tests checked rejection but not confidentiality. | A shared parser flag detects attempted password arguments and substitutes safe password-file guidance only on errors, including nested parsers. Valid literal identifiers remain unchanged. S5-030–032 and strengthened S5-028. |
+| CLI-002 | Text output inherited stdout encoding; prior unit capture streams used Unicode-compatible encoding. | Configure UTF-8 stdout/stderr with exact newline handling, flush before exit, and handle output failures safely without retrying API calls. S5-033–035; all real CLI workflows now start with ASCII output settings. |
+
+Source audit 1 checked confidentiality at root/group/operation levels, nested
+failure paths, literal identifiers, Unicode content and full response equality,
+stream/exit semantics and public API boundaries against TECHNICAL_REQ's CLI and
+Security sections. It found a closed-descriptor edge case: opening the null sink
+can reuse the descriptor being repaired. Cleanup now keeps that descriptor open;
+S5-035 verifies both stdout and stderr failures. Source audit 2 reviewed helper
+scope, shared parser construction, stream ownership, buffering/shutdown, explicit
+subprocess limits and fixture isolation. It removed a redundant test finally
+block. No dependencies, database policies, requirements or public operations changed.
+
+Development regression on Python 3.12.10:
+
+```bash
+.venv/bin/python -m pytest tests/unit -q --junitxml=/private/tmp/arkkan-cli-audit-unit.xml
+```
+
+**1,005 passed in 8.95 seconds**, zero failures/errors/skips. Tested source and
+tests are committed as `acfdab6`; six new functions add 74 parameterized executions.
+The initial focused CLI run passed 138 executions before closed-descriptor
+coverage was added. The complete suite inventory is now 1,095 executions.
+
+Staging's initial `manage_environment.py check` reported its container stopped.
+An initial unit/e2e run at `acfdab6` produced **1,005 passed and five setup errors
+in 9.60 seconds**, no test failures/skips; all five e2e guards refused the stopped
+target before application setup. That run used
+`--junitxml=/private/tmp/arkkan-cli-audit-acfdab6.xml`. The subsequent corrected
+run uses a distinct filename to retain the failed-run evidence.
+
+
+### Checklist reassessment
+
+The supplied checklist uses equal weights and 1/0.5/0 scoring. Its baseline is
+26.5/28 (94.64%) forward and 22.5/24 (93.75%) reverse. REQ/CAP labels below are
+external audit identifiers, not new project requirements. The three baseline
+partial items were REQ-22/26/27 and CAP-19/22/23. All other baseline items scored 1.
+The following evidence mapping retains the supplied granularity and portability
+assessment by inspection; final scoring is contingent on the corrected run.
+
+| Requirement | Assessed item | Implementation / test evidence |
+|---|---|---|
+| REQ-01 | `resource get` | `_cli.py` parser and public API dispatch; S5-003–004,025. |
+| REQ-02 | `resource list` | `_cli.py` parser and public API dispatch; S5-003,005,025. |
+| REQ-03 | `resource default` | `_cli.py` parser and public API dispatch; S5-003,005,025. |
+| REQ-04 | `resource info` | `_cli.py` parser and public API dispatch; S5-003,005,025. |
+| REQ-05 | `resource add` | `_cli.py` parser and public API dispatch; S5-009–011,025. |
+| REQ-06 | `resource update` | `_cli.py` parser and public API dispatch; S5-012,014,025. |
+| REQ-07 | `type add` | `_cli.py` parser and public API dispatch; S5-013,025. |
+| REQ-08 | `type update` | `_cli.py` parser and public API dispatch; S5-013,025. |
+| REQ-09 | `type delete` | `_cli.py` parser and public API dispatch; S5-019,026. |
+| REQ-10 | `resource delete-version` | `_cli.py` parser and public API dispatch; S5-019,026. |
+| REQ-11 | `resource delete-obsolete` | `_cli.py` parser and public API dispatch; S5-019,026. |
+| REQ-12 | `resource cleanup` | `_cli.py` parser and public API dispatch; S5-019,026. |
+| REQ-13 | `resource delete` | `_cli.py` parser and public API dispatch; S5-019,026. |
+| REQ-14 | `resource state` | `_cli.py` parser and public API dispatch; S5-019,021,026. |
+| REQ-15 | `resource state-all` | `_cli.py` parser and public API dispatch; S5-019,022,026. |
+| REQ-16 | `resource state-matching` | `_cli.py` parser and public API dispatch; S5-019,022,026. |
+| REQ-17 | Installable executable | pyproject console entry point; S5-008 and real installed e2e executable. |
+| REQ-18 | macOS/Linux portability | Standard-library/Psycopg implementation inspected; macOS execution only. Native Linux remains unexecuted and Phase 2 validation is pending. |
+| REQ-19 | Exclusive public Python API access | `_read_response`, `_write_response`, `_lifecycle_response` call only public functions; S5-003,009,012,013,019. |
+| REQ-20 | libpq connection configuration | Unchanged `_config`/`_api`; S1-002–006, S4-008, S5-007,027. |
+| REQ-21 | PostgreSQL authorization | No CLI role gate or direct SQL; S5-027 real reader denial for all 12 writes. |
+| REQ-22 | Credential confidentiality/rejection | Shared parser diagnostics; S5-030–032 and S5-028. Password-file authentication remains S5-027. |
+| REQ-23 | Literal values | Dispatch remains unchanged; S5-003,009,013,020,025,032. |
+| REQ-24 | Validation/option scope | Existing argparse behavior retained; S5-001,014,018,023,028,031. |
+| REQ-25 | Help at all levels | S5-002,015,024; S5-034 also checks help output failure. |
+| REQ-26 | Human/exact content output | UTF-8 stream setup with no newline translation; S5-004–005,010,016,019,025,033–035. |
+| REQ-27 | Complete JSON output | Existing full-envelope serialization retained; S5-003–004,006,016,019,025,033. |
+| REQ-28 | Streams/normal exit codes | S5-001,006,011,014,016,019,023,027–028,030,033–035; no retry on output failure. |
+
+Reverse mapping: CAP-01–16 map one-to-one to REQ-01–16 above. The eight shared
+capabilities map as follows; inspection found no additional operational commands.
+
+| Capability | Requirement mapping | Evidence |
+|---|---|---|
+| CAP-17 — executable/installation | REQ-17,18 | Entry point, installation/help and portability inspection above. |
+| CAP-18 — dispatch/authorization | REQ-19,21 | Public API mappings and real role tests above. |
+| CAP-19 — connection/credentials | REQ-20,22 | Runtime settings, real authentication and corrected diagnostic tests. |
+| CAP-20 — arguments/validation | REQ-23,24 | Literal routing, syntax and option-combination tests. |
+| CAP-21 — help | REQ-25 | Root, groups and all operation help tests. |
+| CAP-22 — human output | REQ-26 | Exact UTF-8 content/metadata/error and output-failure tests. |
+| CAP-23 — JSON | REQ-27 | Full success/error envelope equality under all tested encodings. |
+| CAP-24 — exits/errors | REQ-28 | Existing normal exits and new controlled output-failure exits. |
+
+This checklist groups many behaviors per command and is not exhaustive atomic
+requirements traceability or a code-coverage measurement. It cannot establish
+absence of all defects. Owner acceptance and Stage 6 authorization remain separate.

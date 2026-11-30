@@ -171,6 +171,32 @@ to advance a pinned staging revision. Bootstrap independently, supply its own
 run `check` before the database test suite. Do not modify source files in
 staging.
 
+### Staging orchestration utility
+
+Run from the bootstrapped development checkout, with Docker Desktop running and an existing separate `stage/arkkan` Git checkout configured with its own `.env` and external credential files. Both checkouts must use the same configured `origin` URL. The utility fetches the remote, deploys an exact detached revision, refreshes the staged editable installation, verifies PostgreSQL and initializes the application database. It does not reset or clean the checkout: if it is not clean, prepare a clean staging checkout first.
+
+```bash
+.venv/bin/python scripts/stage.py --help
+.venv/bin/python scripts/stage.py --version
+.venv/bin/python scripts/stage.py
+.venv/bin/python scripts/stage.py --suite all
+.venv/bin/python scripts/stage.py --revision v1.0 --suite unit
+.venv/bin/python scripts/stage.py --suite integration
+.venv/bin/python scripts/stage.py --suite e2e
+```
+
+Preparation alone is the default; `--suite all` runs all three suites, while `--suite unit`, `--suite integration`, or `--suite e2e` runs the corresponding suite. Replace `v1.0` with an actual available commit, branch or tag. `--stage-dir` overrides the staging path while retaining the `stage/arkkan` directory convention. The development copy's bootstrap is run with `--skip-tests --project-root` targeting staging, so even historical revisions with the compatible pinned manifest layout can be prepared without running their bootstrap's default unit tests. The selected revision's manifests, package, environment manager, database initializer and tests are used. Both normal and rebuild modes run `scripts/init_db.py --apply` after PostgreSQL verification; the initializer verifies all migration steps before reporting success. Normal mode preserves existing data and applies pending migrations; rebuild creates the required database objects and mandatory seed data in fresh storage. Initialization failure prevents testing. Test fixtures retain their own setup and cleanup responsibilities, so the database state after testing need not match its initialized state. Older revisions without compatible provisioning and test contracts are not guaranteed to work. The bootstrap's no-argument behavior is unchanged.
+
+`--rebuild` is an explicit operator action, not a test or cleanup operation:
+
+```bash
+.venv/bin/python scripts/stage.py --rebuild --suite all
+```
+
+**Warning:** Rebuild permanently deletes verified staging PostgreSQL storage and retains no backup. It checks the actual staging database identity and container, requires typing `DELETE STAGING` at an interactive terminal, revalidates the target and deletes only the verified cluster directory. It refuses symlinked, nonstandard or overlapping storage, unreadable identity and changed targets. If no existing staging storage or container is present, normal fresh provisioning is sufficient. It does not delete credentials. A failed or partially interrupted rebuild requires operator inspection; there is no force option or automatic recovery. Do not run manual database operations, tests or repository changes concurrently with staging orchestration.
+
+Execution logs are mode `0600`, named with UTC timestamp, resolved commit prefix and a unique suffix, under `~/development/logs/arkkan/stage/` by default. Override with `--log-dir` outside repositories and PostgreSQL storage. Logging begins once the requested revision has been resolved; failures before that point are reported in the terminal. The utility records command results and JUnit case counts, treats failures, skips and missing evidence as unsuccessful, and checks staging before each selected suite. Exit codes: 0 success for the requested scope, 1 failure or rebuild declined, 2 invalid arguments, 130 interrupted. Preparation-only success is not test acceptance.
+
 ## Application Database Initialization
 
 Stage 2 was accepted on November 24, 2026. Stage 3 implements all 16 PostgreSQL
@@ -493,7 +519,9 @@ supplies only the configured target and temporary admin/reader credentials, and
 captures binary stdin/stdout to test exact UTF-8 and newline preservation.
 There are no API or driver doubles inside the child process. Temporary password
 files are created with mode 0600, checked for preservation and removed in cleanup;
-operator credentials remain untouched. Application objects and roles are reset
+operator credentials remain untouched. Since the audit correction, every CLI
+child starts with `PYTHONIOENCODING=ascii` to exercise deterministic UTF-8 output.
+Application objects and roles are reset
 through the shared guarded helpers before and after each case.
 
 Refresh staging's editable installation to create its executable, then run the
@@ -516,11 +544,12 @@ Track package progress and actual results in the
 
 Stage 5 WP1–WP6 are complete and ready for owner acceptance. The final
 [Stage 5 report](TEST_EXECUTION_PHASE1_STAGE5.md) records the successful cumulative
-run at `44a10aa`; later WP5/WP6 documentation does not change the tested code.
+run at `44a10aa`. The subsequent CLI audit correction checkpoint is `acfdab6`;
+its selected regression evidence and limitations are recorded separately.
 
-The current suite contains **170 test functions in 16 files**, expanded by
-`pytest.mark.parametrize` into **1,021 executions**: 118 unit functions yield
-931 executions, 47 integration functions yield 85, and five e2e functions yield
+The corrected suite contains **176 test functions in 16 files**, expanded by
+`pytest.mark.parametrize` into **1,095 executions**: 124 unit functions yield
+1,005 executions, 47 integration functions yield 85, and five e2e functions yield
 five. Parameter combinations are individual executions, not separate function
 definitions. To list them without running database operations:
 
@@ -541,11 +570,19 @@ environment, run all suites, and verify the environment again:
 
 Run each command only after the previous one succeeds. Record the selected Git
 revision and retain the JUnit file outside the repository; choose another filename
-to preserve an earlier report. Expected inventory at the Stage 5 checkpoint is
-1,021 passed with no failures, errors or skips. This recipe is not evidence that
+to preserve an earlier report. Expected inventory at `acfdab6` is
+1,095 executions; require no failures, errors or skips. The historical WP5
+checkpoint collected 1,021. This recipe is not evidence that
 the owner has run it. Tests reset application objects and roles; they do not
 leave staging initialized for manual CLI use. Use the development instance and
 [manual walkthrough](../README.md#manual-cli-validation) for owner testing.
+
+The audit regressions S5-030–035 in `tests/unit/test_cli.py` cover password
+argument confidentiality at all command levels, valid password-like literal
+identifiers, Unicode content/metadata/errors and complete JSON under non-UTF-8
+settings, and broken-pipe/closed-descriptor shutdown. Output subprocesses double
+the public API and block database connections; they test real process I/O.
+S5-025–029 separately exercise the real installed executable and PostgreSQL.
 
 ## Project Documentation
 

@@ -5,6 +5,26 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
+SKIP_TESTS=false
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --skip-tests) SKIP_TESTS=true; shift ;;
+        --project-root)
+            if [ "$#" -lt 2 ] || [ ! -d "$2" ]; then
+                echo "[ERROR] --project-root requires an existing directory" >&2
+                exit 2
+            fi
+            PROJECT_ROOT="$(cd "$2" && pwd)"
+            shift 2 ;;
+        -h|--help)
+            echo "Usage: bootstrap.sh [--skip-tests] [--project-root DIRECTORY]"
+            echo "Install pinned dependencies and the editable package; run unit tests by default."
+            exit 0 ;;
+        *) echo "[ERROR] Invalid bootstrap argument; use --help" >&2; exit 2 ;;
+    esac
+done
+
 cd "${PROJECT_ROOT}"
 
 if [ ! -f ".python-version" ]; then
@@ -84,6 +104,8 @@ fi
 "${VENV_PYTHON}" -m pip install --no-build-isolation --no-deps -e .
 "${VENV_PYTHON}" -m pip check
 
-"${VENV_PYTHON}" -m pytest tests/unit
+if [ "${SKIP_TESTS}" = false ]; then
+    "${VENV_PYTHON}" -m pytest tests/unit
+fi
 
 echo "[OK] Bootstrap complete"

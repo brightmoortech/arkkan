@@ -179,7 +179,7 @@ def test_s5_024_lifecycle_help(
         _cli._main([*prefix, flag])
     assert error.value.code == 0
     captured = capsys.readouterr()
-    assert f"usage: arkkan {' '.join(prefix)}" in captured.out
+    assert f"\nUsage\n\n  arkkan {' '.join(prefix)}" in captured.out
     assert "-j" in captured.out
     assert ("-F" in captured.out) == (prefix == ["resource", "state"])
     assert captured.err == ""

@@ -19,7 +19,8 @@ deferred until the owner can validate through the CLI. Stage 5 WP1–WP3 provide
 all 16 CLI operation mappings, including lifecycle changes and deletion. WP4
 adds real executable validation in staging. WP5 cumulative regression passed
 all 1,021 parameterized test executions at `44a10aa`. WP6 documentation closeout
-is complete; Stage 5 is ready for owner acceptance.
+is complete. Independent audit corrections for password diagnostics and Unicode
+output are recorded in the Stage 5 report; owner acceptance remains pending.
 
 For development setup and automated testing, see [DEVELOPMENT.md](arkkan.wiki/DEVELOPMENT.md).
 
@@ -87,6 +88,13 @@ API errors go to standard error; JSON API errors go to standard output with
 exit code 1. Success exits 0; syntax/local input errors exit 2. `-m` requires
 `-v`; options belong to their own command. `-h` and `--help` work at each
 implemented command level without connecting.
+
+CLI output uses UTF-8, including redirected content, JSON, metadata and errors,
+regardless of `PYTHONIOENCODING`. Rejected `--password VALUE` and
+`--password=VALUE` arguments are never echoed in parser diagnostics; use a
+protected password file. Output write/flush failures return 2 with a safe stderr
+diagnostic when stderr is usable. Output can be partial, and a database mutation
+may already have committed: verify its outcome before retrying.
 
 Creation and updates require an administrator account. For `resource add`, `-t`
 is required for a new resource and optional for an existing one; PostgreSQL
