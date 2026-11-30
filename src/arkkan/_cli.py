@@ -1,12 +1,29 @@
 """Command-line parsing and presentation through the public Python API."""
 
 import argparse
+from functools import partial
+import io
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any
 
 import arkkan
+
+
+class _ArgumentParser(argparse.ArgumentParser):
+    """Keep argparse validation, without echoing attempted password arguments."""
+
+    def __init__(self, *, password_supplied: bool, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._password_supplied = password_supplied
+
+    def error(self, message: str) -> None:
+        if self._password_supplied:
+            message = ("invalid arguments; password options are not supported. "
+                       "Use PGPASSFILE and --help.")
+        super().error(message)
 
 
 def _metadata_option(
@@ -23,17 +40,23 @@ def _metadata_option(
     )
 
 
-def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+def _parser(arguments: list[str]) -> argparse.ArgumentParser:
+    # Share this flag with every parser: a nested error can occur before the
+    # root reports an unknown option. Never retain or echo the supplied value.
+    parser_type = partial(_ArgumentParser, password_supplied=any(
+        argument == "--password" or argument.startswith("--password=")
+        for argument in arguments
+    ))
+    parser = parser_type(
         prog="arkkan", allow_abbrev=False,
         description="Manage and retrieve versioned prompt resources.",
         epilog="Uses libpq environment settings and password-file authentication.",
     )
-    groups = parser.add_subparsers(dest="group", required=True)
+    groups = parser.add_subparsers(dest="group", required=True, parser_class=parser_type)
     resource = groups.add_parser(
         "resource", help="Manage resources and retrieve content", allow_abbrev=False,
     )
-    commands = resource.add_subparsers(dest="command", required=True)
+    commands = resource.add_subparsers(dest="command", required=True, parser_class=parser_type)
     for name, description in (
         ("get", "Retrieve content (default version when -v is omitted)"),
         ("list", "List resource metadata for a type"),
@@ -113,7 +136,7 @@ def _parser() -> argparse.ArgumentParser:
     resource_type = groups.add_parser(
         "type", help="Manage resource types", allow_abbrev=False,
     )
-    type_commands = resource_type.add_subparsers(dest="command", required=True)
+    type_commands = resource_type.add_subparsers(dest="command", required=True, parser_class=parser_type)
     for name in ("add", "update", "delete"):
         command = type_commands.add_parser(
             name, help=f"{name.capitalize()} a resource type", allow_abbrev=False,
@@ -283,9 +306,9 @@ def _print_result(response: dict[str, Any], json_output: bool) -> int:
     return 1 if failed else 0
 
 
-def _main(argv: list[str] | None = None) -> int:
-    parser = _parser()
-    args = parser.parse_args(argv)
+def _run(arguments: list[str]) -> int:
+    parser = _parser(arguments)
+    args = parser.parse_args(arguments)
     if args.command == "get" and args.mode is not None and args.version is None:
         parser.error("-m requires -v")
     if args.command in ("add", "update"):
@@ -295,3 +318,41 @@ def _main(argv: list[str] | None = None) -> int:
     else:
         response = _lifecycle_response(args)
     return _print_result(response, args.j)
+
+
+def _silence_output(stream: Any) -> None:
+    # A failed buffered flush must not be retried at interpreter shutdown,
+    # producing an unsanitized diagnostic or replacing our exit status with 120.
+    if isinstance(stream, io.TextIOWrapper):
+        try:
+            target = stream.fileno()
+            sink = os.open(os.devnull, os.O_WRONLY)
+            if sink != target:
+                try:
+                    os.dup2(sink, target)
+                finally:
+                    os.close(sink)
+            # If target was closed, open can reuse its descriptor. Keep it open.
+        except (OSError, ValueError):
+            pass
+
+
+def _main(argv: list[str] | None = None) -> int:
+    try:
+        for stream in (sys.stdout, sys.stderr):
+            if isinstance(stream, io.TextIOWrapper):
+                stream.reconfigure(encoding="utf-8", errors="strict", newline="")
+        try:
+            return _run(sys.argv[1:] if argv is None else argv)
+        finally:
+            # Include help/parser exits and errors deferred by buffered output.
+            sys.stdout.flush()
+            sys.stderr.flush()
+    except (OSError, UnicodeError):
+        _silence_output(sys.stdout)
+        try:
+            print("arkkan: Cannot write command output. Check the output destination; "
+                  "database changes may already have committed.", file=sys.stderr, flush=True)
+        except (OSError, UnicodeError):
+            _silence_output(sys.stderr)
+        return 2

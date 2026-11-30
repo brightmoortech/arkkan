@@ -53,6 +53,7 @@ def cli(tmp_path: Path) -> Iterator[Callable[..., subprocess.CompletedProcess[by
             child_environment = environment | {
                 "PGUSER": role,
                 "PGPASSFILE": str(tmp_path / "missing" if missing_password else password_file),
+                "PYTHONIOENCODING": "ascii",
             }
             with _staging_connection(_ROOT):
                 result = subprocess.run(
@@ -198,10 +199,13 @@ def test_s5_028_local_failures_preserve_database(cli: Callable, tmp_path: Path) 
         (("resource", "add", "r", "v", "-t", "task", "-f", str(source), "-j"), b""),
         (("resource", "add", "r", "v", "-t", "task", "-f", "-", "-j"), b"private-content\xff"),
         (("resource", "state-all", "r", "-s", "disabled", "-F"), b""),
+        (("resource", "get", "r", "--password", "AUDIT_DUMMY_PASSWORD"), b""),
+        (("resource", "get", "r", "--password=AUDIT_DUMMY_PASSWORD"), b""),
     ]:
         result = cli(*arguments, content=content)
         assert result.returncode == 2 and result.stdout == b""
         assert b"error:" in result.stderr and b"private-content" not in result.stderr
+        assert b"AUDIT_DUMMY_PASSWORD" not in result.stderr
     assert source.read_bytes() == b"private-content\xff"
     with _staging_connection(_ROOT) as connection:
         assert connection.execute("SELECT count(*) FROM arkkan.resource_definitions").fetchone() == (0,)
