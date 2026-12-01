@@ -223,12 +223,12 @@ def test_s2_058_reject_unsafe_configuration(
 
 def test_s2_059_migration_manifest_and_seed_mapping() -> None:
     migrations = _migration_list(_ROOT)
-    assert len(migrations) == 39
-    assert [migration.name[:3] for migration in migrations] == [f"{n:03}" for n in range(1, 40)]
     folder = _ROOT / "sql" / "migrations"
-    assert {f"{migration.name}.sql" for migration in migrations} == {
-        path.name for path in folder.glob("*.sql")
-    }
+    expected = sorted(path.stem for path in folder.glob("*.sql"))
+    assert [migration.name for migration in migrations] == expected
+    assert [name.split("_", 1)[0] for name in expected] == [
+        f"{n:03}" for n in range(1, len(expected) + 1)
+    ]
     seeds = json.loads((folder / "012_resource_types.json").read_text())
     functional = (_ROOT / "arkkan.wiki" / "FUNCTIONAL_REQ.md").read_text()
     expected = {}

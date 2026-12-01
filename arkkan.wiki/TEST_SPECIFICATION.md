@@ -150,7 +150,7 @@ PostgreSQL.
 | S2-056 | Initialization (Phase 1) | `test_s2_056_command_arguments_no_connection`: help, incompatible flags, unknown arguments and abbreviated flags are handled without connecting. |
 | S2-057 | Initialization / Prerequisites and configuration; Configuration Management | `test_s2_057_connection_settings`: use explicit process settings or local configuration, preserve credentials and avoid creating data directories. |
 | S2-058 | Initialization / Prerequisites and configuration; Security | `test_s2_058_reject_unsafe_configuration`: reject missing settings, inappropriate role or database, unsafe overrides and credential files, and conflicting local settings without disclosing credentials. |
-| S2-059 | Initialization / Execution sequence | `test_s2_059_migration_manifest_and_seed_mapping`: verify ordered migration files and the exact seven functional descriptions in the seed manifest. |
+| S2-059 | Initialization / Execution sequence | `test_s2_059_migration_manifest_and_seed_mapping`: compare the loaded migration identifiers in order with the SQL file inventory, verify contiguous sequence identifiers, and verify the exact seven functional descriptions in the seed manifest. |
 | S2-068 | Initialization / Prerequisites and configuration; Security | `test_s2_068_connection_prerequisites`: verify connection options and read-only checks of the selected database, role, PostgreSQL version, superuser status and primary status; reject mismatches before yielding the connection. |
 
 ### Application database foundation: integration tests
@@ -164,7 +164,7 @@ tests remain subject to Stage 3.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
-| S2-060 | Initialization (Phase 1); Environment Identity | `test_s2_060_clean_initialization_and_dry_run`: both dry-run invocations leave catalogs and identity unchanged; apply creates the expected schemas, roles, tables and seven seed records; rerun preserves object identifiers. |
+| S2-060 | Initialization (Phase 1); Environment Identity | `test_s2_060_clean_initialization_and_dry_run`: both dry-run invocations report every migration identifier as pending without changing catalogs or identity; apply reports every migration applied and creates the expected schemas, roles, tables, public function names and parameter signatures, and seven seed records; rerun reports every migration unchanged without replacing objects. |
 | S2-061 | Initialization / Reruns and failures | `test_s2_061_seed_reconciliation_preserves_metadata`: restore a missing seed without replacing existing seed descriptions or custom types. |
 | S2-062 | `arkkan` Schema / Database integrity; Testing and Acceptance | `test_s2_062_schema_constraints`: enforce unique identifiers, foreign keys, required fields, nonblank identifiers, valid states and the single-default index; generate UUIDs and timestamps, preserve opaque identifiers and empty content. |
 | S2-063 | `arkkan` Schema / Database integrity; Testing and Acceptance | `test_s2_063_immutability_and_editable_fields`: reject changes to primary keys and every immutable field; permit editing specified mutable metadata. |
@@ -191,10 +191,9 @@ the automated suite. Container recreation does not establish recovery success.
 
 ## Phase 1, Stage 3: PostgreSQL API
 
-The complete inventory is 37 migrations. Work-package counts below describe
-their cumulative implementation checkpoints. Actual outcomes, the tested
-revision and acceptance status are recorded in the
-[Stage 3 execution report](TEST_EXECUTION_PHASE1_STAGE3.md).
+Initialization and public API tests cover the current migration and function
+contracts. Actual outcomes, the tested revision and acceptance status are
+recorded in the [Stage 3 execution report](TEST_EXECUTION_PHASE1_STAGE3.md).
 
 ### Work Package 1: API foundation
 
@@ -216,7 +215,7 @@ The new unit case is in `tests/unit/test_initialization.py`.
 | S3-004 | Security / internal function execution restrictions | `test_s3_004_private_helpers_denied`: both application roles lack execute permission for each private helper, including when temporary schema usage is granted inside a rolled-back transaction. |
 | S3-005 | Initialization / Execution sequence; Security | `test_s3_005_helper_conflict`: reject a changed security mode, unexpected execute grant or conflicting overload in check and apply mode. |
 | S3-006 | Initialization / Execution sequence; Security | `test_s3_006_helper_catalog_check`: simulated catalog results distinguish absent, compliant and conflicting helpers, including body, signature, owner, security mode, ACL and overload mismatches. |
-| S3-007 | Initialization / Reruns and failures; Data Lifecycle | `test_s3_007_upgrade_preserves_stage2_database`: initialize the Stage 2 foundation, populate test records, dry-run and apply the pending API migrations, verify existing object identifiers and data remain intact, and verify an idempotent rerun. |
+| S3-007 | Initialization / Reruns and failures; Data Lifecycle | `test_s3_007_initialized_database_rerun_preserves_data`: initialize the current migration set, populate resource types, definitions and versions, edit a protected type description, then verify dry-run and apply each report all migrations unchanged and preserve the complete resource data snapshot. |
 
 These tests do not establish the public operation contracts, lifecycle policy,
 concurrency behavior or public API authorization. Those tests appear in the
@@ -248,9 +247,8 @@ are recorded separately in the Stage 3 execution report. Collection is not a pas
 | S3-014 | Common API Contracts / transactional mutations; add_resource | `test_s3_014_add_resource_rolls_back_after_write`: inject a unique-constraint failure after definition creation or default demotion; verify all preceding changes roll back and errors exclude raw diagnostics and content. |
 | S3-015 | Admin API / update_resource; immutability | `test_s3_015_update_resource_contract`: verify mixed and individual metadata updates, omitted-field preservation, empty strings versus null clearing, exact updated-field payloads, unchanged immutable fields, version-information updates across all lifecycle states and metadata updates on an empty resource. |
 | S3-016 | Shared validation; update_resource | `test_s3_016_invalid_updates_are_atomic`: reject null/non-object/empty changes, unknown or immutable keys, non-string/non-null values, invalid identifiers, invalid version combinations and missing targets; mixed invalid updates leave every row unchanged. |
-| S3-017 | Security; API boundaries; intermediate checkpoint safety | `test_s3_017_write_functions_restricted`: both runtime roles lack WP2 execution privileges, even with temporary schema usage; temporary admin grants permit all five operations through SECURITY DEFINER without direct table/helper grants. Permanent role authorization is validated in WP5. |
+| S3-017 | Security; API boundaries; intermediate checkpoint safety | `test_s3_017_write_functions_restricted`: initialize through `021_update_resource` without runtime grants; both runtime roles lack execution privileges for those write operations, even with temporary schema usage; temporary admin grants permit all five operations through SECURITY DEFINER without direct table/helper grants. Permanent role authorization is validated in S3-028. |
 | S3-018 | Initialization / conflicting-object failures; Security | `test_s3_018_write_function_conflict`: check and apply reject changed security mode/search path, PUBLIC execute grants and conflicting overloads without replacing existing objects. |
-| S3-019 | Initialization / idempotency; data preservation | `test_s3_019_upgrade_preserves_wp1`: initialize WP1, retain populated records and existing object identifiers through read-only planning and upgrade to the complete migration set, and verify an unchanged rerun. |
 | S3-020 | Common API Contracts / concurrency and atomicity | `test_s3_020_concurrent_writes`: concurrent new/existing default creation keeps exactly one default; duplicate versions and competing immutable types produce one success; type deletion and resource creation cannot create an orphan; disjoint metadata updates both survive. |
 | S3-021 | Common API Contracts / serialized resource writes | `test_s3_021_resource_writes_wait_for_lock`: hold a resource row lock and observe every resource mutation, including cleanup, blocked by that backend before releasing the lock and verifying success; avoids relying only on simultaneous thread scheduling. |
 
@@ -297,15 +295,14 @@ changing defaults. The cumulative inventory at WP4 is 36 migrations.
 Migration 037 grants CONNECT on the selected database, USAGE on `arkkan_api`,
 all public functions to administrators, and only read functions to users.
 Catalog checks reject excess or grantable privileges; missing authorized grants
-are pending work. The cumulative inventory is 37 migrations and 18 public SQL
-signatures for the 16 operations. S3-017 explicitly initializes the WP2 subset
-to retain verification of that intermediate checkpoint. S3-004 also covers
+are pending work. S3-017 deliberately initializes through `021_update_resource`
+to verify access restrictions before grants are installed. S3-004 also covers
 both private state helpers.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
-| S3-028 | Security; Common API Contracts / Authorization | `test_s3_028_final_role_permissions`: verify and exercise every signature under both roles, successful read call forms, denial of user writes, schema creation and direct table access. |
-| S3-029 | Initialization / idempotency and rollback | `test_s3_029_access_reconciliation_and_rollback`: a failure after grant SQL rolls back the entire step; partial/missing authorized grants reconcile without changing resource data or edited seed descriptions; reruns apply no changes. |
+| S3-028 | Security; Common API Contracts / Authorization | `test_s3_028_final_role_permissions`: verify and exercise every required public SQL signature from an independently specified API inventory under both roles, successful read call forms, denial of user writes, schema creation and direct table access. |
+| S3-029 | Initialization / idempotency and rollback | `test_s3_029_access_reconciliation_and_rollback`: initialize the prerequisites of `037_api_access` and inject a failure after its grant SQL; verify rollback of the entire step. Reconcile partial/missing grants and remaining initialization steps by migration identifier without changing resource data or edited seed descriptions; reruns apply no changes. |
 | S3-030 | Security; Initialization / conflict rejection | `test_s3_030_excess_access_rejected`: reject user writes, PUBLIC execution, grant options, schema creation, internal schema usage and private-helper execution in both check/apply modes. |
 | S3-031 | Initialization / planning access grants | `test_s3_031_access_readiness` in `tests/unit/test_initialization.py`: missing roles, database/schema privileges or required function permissions prevent reporting access ready; the complete simulated contract succeeds. |
 | S3-032 | Resource States; concurrency | `test_s3_032_concurrent_default_promotions`: competing promotions through `set_resource_state` serialize, both succeed, preserve all versions and leave exactly one default. |
@@ -577,7 +574,7 @@ Trace these cases to `FUNCTIONAL_REQ.md` / Resource Types and `TECHNICAL_REQ.md`
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
-| TYPELIST-001 | SQL operation, permissions and migration safety | `tests/integration/test_db_initialization.py::test_typelist_001_sql_upgrade_and_access`: upgrade the existing 37-migration database using migrations 038 and 039; return all system and custom types with exact stored fields in slug order under both authorized roles; preserve all resource data; reconcile a missing grant and verify idempotent reruns. |
+| TYPELIST-001 | SQL operation, permissions and initialization idempotency | `tests/integration/test_db_initialization.py::test_typelist_001_sql_read_and_access`: initialize the current migration set; return all system and custom types, including an unused type, null and empty descriptions, with exact expected fields in slug order under both authorized roles; report and reconcile a missing reader grant; verify idempotent reruns and restored reader access; verify an empty listing under both roles inside rolled-back staging transactions. Preserve the complete resource data snapshot. |
 | TYPELIST-002 | Python read wrapper | `tests/unit/test_read.py::test_typelist_002_python_mapping`: call the zero-argument operation and return success/error envelopes unchanged. |
 | TYPELIST-003 | Python signature | `tests/unit/test_read.py::test_typelist_003_python_rejects_arguments`: reject positional and named arguments without calling the database boundary. |
 | TYPELIST-004 | CLI output | `tests/unit/test_cli.py::test_typelist_004_cli_output`: verify mapping, column layout, system flags, null and empty descriptions, escaped nonprintable characters and full JSON output. |

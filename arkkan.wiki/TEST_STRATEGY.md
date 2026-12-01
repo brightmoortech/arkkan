@@ -40,6 +40,21 @@ Maintain a single test specification document. Assign each test case a unique id
 
 Maintain traceability between the specification and automated tests so that coverage and gaps can be identified. Update the specification as tests are introduced or changed within the authorized scope. Include positive, negative, boundary, security, and failure scenarios where required by the specifications.
 
+### Test design and expectations
+
+- Derive expected behavior from the approved requirements and technical contracts, independently of the implementation under test. Use explicit expected values and identities when they represent a requirement; do not use hardcoded counts as substitutes for checking the required objects or behavior.
+- Verify each required public function by name and parameter signature and exercise its behavior, inputs, outputs, errors and authorization. Verify the current target version's complete function contract independently of historical development checkpoints. Do not derive the expected public function inventory from the implementation's own inventory.
+- Use the ordered migration files as the expected input inventory when testing migration discovery, ordering and status reporting. Compare migration identifiers rather than a fixed total. This checks the migration workflow, not functional completeness; function contract tests must establish completeness independently.
+- Do not require preservation of PostgreSQL internal object identifiers across versions unless explicitly required. For a required read-only, no-replacement or idempotent operation, a before/after catalog observation may be used to detect unintended object creation, removal or replacement. Do not assert specific database-assigned identifier values.
+
+### Initialization and release upgrade testing
+
+Before the first production release, verify clean initialization of the current version, read-only planning, idempotent reruns on a populated database, preservation of existing data and required configuration during initialization or reconciliation, and failure, rollback and authorization behavior. Test all functions of the current version against their approved contracts. Use deliberately incomplete or conflicting current-version states where required to verify initialization safety and recovery; do not treat such tests as release-to-release upgrade testing.
+
+Defer formal release-to-release upgrade integrity testing until a production release baseline exists. Do not retain tests whose sole purpose is to upgrade from a historical development checkpoint. Preserve any applicable initialization, security, rollback and functional coverage separately. Track the deferred work in the backlog.
+
+Once a production baseline exists, specify supported source-to-target upgrade paths and their preservation or transformation requirements before validating a subsequent production release. Separate upgrade integrity tests from target-version functional tests. For each supported path, arrange a representative populated source-version database in verified staging; capture the relevant data and configuration before upgrading; compare the post-upgrade records and configuration with the expected values. Prefer complete record comparisons that identify differences, accounting explicitly for authorized transformations. Record counts or checksums alone are insufficient to establish integrity. Independently execute the target-version functional regression suite. Define failure and recovery coverage for the supported upgrade paths as part of the future assignment.
+
 ## 4. Test Execution
 
 - During development, execute tests relevant to the changes.

@@ -31,11 +31,33 @@ All entries below are deferred; none is implemented by this document.
 
 The basic manual database backup-and-restore procedure remains a local-development requirement under Technical Requirements; it is not deferred by ENV-02. Production recovery objectives and later phases remain governed by the existing Roadmap.
 
+## Database initialization usability
+
+| ID | Improvement | Intended outcome / proposed acceptance | Source |
+|---|---|---|---|
+| CLI-014 | Correlate migration assessment and execution results. | Display one row per migration with its identifier, initial assessment and execution result, rather than separate pending and applied lists. In dry-run mode, display assessment only. In apply mode, summarize applied, unchanged, failed and remaining migrations; distinguish unexecuted work from successful execution and preserve existing failure and transaction behavior. | Stage 5 manual validation; revised project-owner decision supersedes the earlier proposal to separate the lists with headings. Priority: Low. Deferred; implementation phase unassigned. |
+
+## CLI profile usability
+
+| ID | Improvement | Intended outcome / proposed acceptance | Source |
+|---|---|---|---|
+| CLI-015 | Confirm explicit profile overrides. | When `--profile` is explicitly supplied for a database operation, display `Using profile: dev_admin (localhost:5441/arkkan_dev)` using the resolved profile name, host, port and database before executing the operation. Write the confirmation to stderr to preserve normal and JSON stdout. Apply consistently to read and write operations; omit the confirmation when no explicit override is supplied. Preserve the active profile selection. | Approved during Stage 5 manual cross-instance profile verification. Deferred; priority and implementation phase unassigned. |
+
 ## Reusable workflow conventions
 
 | ID | Improvement | Intended outcome / proposed acceptance | Source |
 |---|---|---|---|
 | UX-05 | Standardize workflow status terminology. | Reconcile status labels and their semantics when consolidating reusable generation, provisioning and initialization workflows into pyprojectgen. Preserve existing behavior until that future work is specified and authorized. | Deferred by project owner during WP3 dry-run review; no current status-label changes. |
+
+## Testing and performance improvements
+
+All items are deferred. Priority and implementation phase remain unassigned unless specified.
+
+| ID | Improvement | Intended outcome / proposed acceptance | Source |
+|---|---|---|---|
+| TEST-01 | Focused end-to-end tests for incremental enhancements. | Provide independently selectable end-to-end test cases for new functionality so targeted validation does not require rerunning unrelated comprehensive workflows. Preserve independent test setup, staging safety, existing coverage and mandatory regression testing for acceptance. | Stage 5 resource type listing validation required selecting a broader CLI workflow. |
+| PERF-01 | Improve automated test execution performance. | Measure setup, execution and teardown costs; identify and reduce avoidable overhead. Compare execution times before and after changes under comparable conditions. Never weaken independent test setup, staging safety, test coverage or acceptance criteria to reduce execution time. | Stage 5 recovery: 1,216 unit tests, 85 integration tests and six end-to-end tests passed in separate runs totaling approximately 40 minutes. |
+| TEST-02 | Production release upgrade integrity testing. | Establish the first production release as the supported baseline and define supported source-to-target upgrade paths before a subsequent production release is eligible for deployment. Initialize each supported source version independently in verified staging, populate representative records and required configuration, capture complete relevant data and configuration in memory, upgrade to the target version, and compare against the expected preserved or explicitly transformed values. Report exact differences rather than rely on counts or checksums alone. Run the target version's functional regression suite separately. Specify failure and recovery scenarios before implementation. | Project-owner decision during Stage 5 regression: defer formal release-to-release integrity testing until a production release baseline exists; current initialization, dry-run, idempotency, data preservation, security and rollback checks remain required. |
 
 ## Phase 4: Production Readiness
 
