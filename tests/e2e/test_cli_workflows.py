@@ -262,6 +262,18 @@ def test_prof_016_staging_selection_and_role_isolation(cli: Callable) -> None:
                    "add_resource_type", success=False)
     assert reason.startswith("Access denied.")
     _json(cli("type", "add", "profile-test", "-j"), "add_resource_type")
+    types = _json(cli("type", "list", "-j", use_override=False), "list_resource_types")
+    assert [item["slug"] for item in types] == sorted(item["slug"] for item in types)
+    assert len(types) == 8 and {item["slug"] for item in types if item["is_system"]} == {
+        "constraints", "extensions", "process", "role", "rubric", "task", "templates",
+    }
+    assert next(item for item in types if item["slug"] == "profile-test") == {
+        "slug": "profile-test", "description": None, "is_system": False,
+    }
+    listing = cli("type", "list", role="arkkan_admin")
+    assert listing.returncode == 0 and listing.stderr == b""
+    assert listing.stdout.splitlines()[0].split() == [b"SLUG", b"SYSTEM", b"DESCRIPTION"]
+    assert b"profile-test" in listing.stdout and b"(unset)" in listing.stdout
     result = cli("profile", "current", use_override=False)
     assert b"Profile: arkkan_user" in result.stdout
     assert cli("profile", "reset", use_override=False).returncode == 0

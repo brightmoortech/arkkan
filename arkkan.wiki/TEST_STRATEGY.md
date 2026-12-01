@@ -1,8 +1,24 @@
-# arkkan Automated Testing Governance
+# arkkan Test Strategy
 
-## 1. Purpose and Scope
+## Document Scope
 
-Define how automated tests are specified, organized, executed, verified, and reported throughout the development of `arkkan`.
+**Audience:** Software architects, developers, QA engineers and LLM agents.
+
+**Purpose:** Define the project’s automated testing strategy, methodology and mandatory testing rules.
+
+**Inclusions:** Test strategy, framework selection, test design principles, organization, isolation, safety, execution policies, reporting, failure management and acceptance criteria.
+
+**Exclusions:** Individual test case specifications, test execution results, environment provisioning instructions and implementation history.
+
+## Mandatory Rules
+
+**Never compromise test isolation, staging safety or coverage to accelerate testing.** Verify the staging target before every automated database test, setup or cleanup as specified in Section 5. No bypass or force option is permitted. Establish an independent test environment for each test case.
+
+**Execute all required automated tests and retain truthful evidence.** Never infer a passing result from code inspection, suppress a failure or weaken a required test to obtain a pass.
+
+**Do not claim stage completion when any required test or acceptance check remains unsatisfied.** Report blockers and their impact. Follow the applicable clarification process when a material decision is required. Continue only independent authorized work. Only the user authorizes stage advancement.
+
+## 1. Governing Requirements
 
 `FUNCTIONAL_REQ.md` and `TECHNICAL_REQ.md` define the requirements and stage acceptance criteria. This document governs testing without changing those requirements or expanding the authorized implementation scope.
 
@@ -27,6 +43,8 @@ Maintain traceability between the specification and automated tests so that cove
 ## 4. Test Execution
 
 - During development, execute tests relevant to the changes.
+- Provide sufficient progress visibility during test execution to distinguish slow execution from stalled execution. Investigate performance using execution evidence; never compromise test isolation, safety or coverage to improve execution time.
+- Include CLI help output in mandatory code inspections and automated testing. Follow `CODING_CONVENTIONS.md` for the help presentation and inspection standards and `TEST_SPECIFICATION.md` for individual test cases.
 - After each audit correction, rerun affected tests.
 - Before stage completion, execute all applicable tests from the current and previous stages to detect regressions.
 - Develop and initially test on macOS during Phase 1; run all Phase 1 acceptance tests on macOS at Stage 6. In Phase 2, rerun applicable Phase 1 tests inside Docker and verify deployment initialization, restart behavior, and persistent storage.
@@ -38,8 +56,11 @@ Actual test execution is mandatory. Code inspection does not establish a test pa
 
 - Use the dedicated staging PostgreSQL instance and `arkkan_test` database defined in the Environment Architecture section of `TECHNICAL_REQ.md`, isolated from development and production at the PostgreSQL instance level, including cluster-wide roles.
 - Use a shared mandatory safety guard before any automated database test, test setup, or cleanup. Verify the designated staging host, port, database and independently stored `arkkan_env.environment_identity` record; proceed only if the identity is exactly `staging`. Abort the database test, setup, or cleanup before proceeding if any verification fails, including missing, invalid or unreadable identity. No force option or bypass is permitted. Do not assume that a local database is disposable.
+- Establish each test case's required test environment independently from scratch. Set up the application schema, data, configuration and other fixtures needed by that case, and perform the required cleanup. Never depend on the state left by another test case. This does not authorize recreating staging infrastructure or deleting persistent storage for each case.
 - Preserve the environment identity throughout test resets and cleanup. Keep staging infrastructure stable and automatically establish and reset application schema and test data to known states as required by each suite, including clean application initialization tests. Do not rely on manually maintained test data or previous test executions.
 - Restrict infrastructure tests to the designated staging PostgreSQL instance. Before removing or recreating its container, verify the staging target using the mandatory safety guard. Container recreation tests must preserve the configured external persistent storage and verify the persistence and connectivity requirements defined in `TECHNICAL_REQ.md`, under Testing and Acceptance. Never delete persistent storage during tests or cleanup.
+- Isolate CLI test configuration, profile state and credentials from the operator's actual files. Use temporary test profiles and state. For database operations, derive the test profiles from the independently verified staging connection settings, and ensure every selectable test profile targets that staging instance using the intended test role. Reverify the target before invoking database operations; fail closed if the target or test profile configuration cannot be verified. Never allow an operator's active or default profile, or inherited connection settings, to redirect an automated test to another database.
+- Verify selection of distinct connection targets through unit tests. Keep automated database tests confined to staging; verify actual targeting across development and staging separately using manual read-only operations. Do not introduce an additional PostgreSQL instance solely for automated cross-instance profile testing.
 - Use temporary directories for filesystem tests.
 - Keep test credentials outside source code and protect credentials and sensitive content in logs and reports.
 - Ensure tests are reproducible and do not rely on undocumented environment state.

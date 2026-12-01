@@ -210,7 +210,7 @@ def test_s5_008_installed_entry_point(tmp_path: Path) -> None:
     ["resource", "get", "slug"], ["resource", "list", "-t", "task"],
     ["resource", "default", "slug"], ["resource", "info", "slug"],
     ["resource", "add", "slug", "v1"], ["resource", "update", "slug", "-d", "x"],
-    ["type", "add", "custom"], ["type", "update", "custom", "-d", "x"],
+    ["type", "list"], ["type", "add", "custom"], ["type", "update", "custom", "-d", "x"],
     ["type", "delete", "custom"], ["resource", "delete-version", "slug", "-v", "v1"],
     ["resource", "delete-obsolete", "slug"], ["resource", "cleanup"],
     ["resource", "delete", "slug"],
@@ -394,6 +394,7 @@ _HELP_OPTIONS = [
     (("resource", "state"), {"SLUG", "-v VERSION", "-s STATE", "-F", "-j"}),
     (("resource", "state-all"), {"SLUG", "-s STATE", "-j"}),
     (("resource", "state-matching"), {"SLUG", "-g STATE", "-s STATE", "-j"}),
+    (("type", "list"), {"-j"}),
     (("type", "add"), {"TYPE", "-d DESCRIPTION", "-j"}),
     (("type", "update"), {"TYPE", "-d DESCRIPTION", "--clear-description", "-j"}),
     (("type", "delete"), {"TYPE", "-j"}),
@@ -437,7 +438,8 @@ def test_s5_036_help_layout(
         expected_headings.append("Subcommands")
     expected_headings.append("Options")
     if len(prefix) == 2 and prefix not in {
-        ("resource", "get"), ("resource", "list"), ("resource", "default"), ("resource", "info")
+        ("resource", "get"), ("resource", "list"), ("resource", "default"), ("resource", "info"),
+        ("type", "list"),
     }:
         expected_headings.append("Prerequisites")
     expected_headings.append("Exit Codes")
@@ -463,7 +465,7 @@ def test_s5_036_help_layout(
                 "get", "list", "default", "info", "add", "update", "delete-version",
                 "delete-obsolete", "cleanup", "delete", "state", "state-all", "state-matching",
             },
-            ("type",): {"add", "update", "delete"},
+            ("type",): {"list", "add", "update", "delete"},
         }[prefix]
         heading = "Commands" if not prefix else "Subcommands"
         menu = output.split(f"\n{heading}\n\n", 1)[1].split("\n\n", 1)[0]
@@ -515,6 +517,7 @@ def test_cli_version_missing_metadata(
         "Return an error if no version qualifies.",
     )),
     (("resource", "list"), ("regardless of their number of versions or version states", "Required.")),
+    (("type", "list"), ("View all resource types", "protected system type", "ascending slug order")),
     (("resource", "default"), ("without retrieving its content", "resource or its default is absent")),
     (("resource", "info"), ("Includes disabled and obsolete versions, but not version content." ,)),
     (("resource", "add"), (
@@ -563,7 +566,8 @@ def test_s5_037_help_semantics(
         assert phrase in normalized
     assert "Write the complete API response as JSON to standard output." in normalized
     assert "0 Successful execution 1 API, authorization or database failure 2 Invalid arguments, configuration or local failure" in normalized
-    if prefix in (("resource", "get"), ("resource", "list"), ("resource", "default"), ("resource", "info")):
+    if prefix in (("resource", "get"), ("resource", "list"), ("resource", "default"),
+                  ("resource", "info"), ("type", "list")):
         assert "Prerequisites" not in normalized
         assert "committed database changes" not in normalized
     else:
@@ -623,3 +627,68 @@ def test_concise_syntax_errors(
     assert result.err.splitlines()[-1] == f"Use {help_command} -h for help."
     assert len(result.err.splitlines()) == 2
     assert "usage:" not in result.err.lower()
+
+
+@pytest.mark.parametrize("json_output", [False, True])
+def test_typelist_004_cli_output(monkeypatch: pytest.MonkeyPatch,
+                                 capsys: pytest.CaptureFixture[str], json_output: bool) -> None:
+    data = [
+        {"slug": "custom", "is_system": False, "description": None},
+        {"slug": "role", "is_system": True, "description": "Role description"},
+        {"slug": "task", "is_system": True, "description": "line\nsecond"},
+        {"slug": "zero", "is_system": False, "description": ""},
+    ]
+    response = _response("list_resource_types", data)
+    double = Mock(return_value=response)
+    monkeypatch.setattr(arkkan, "list_resource_types", double)
+    assert _cli._main(["type", "list", *(["-j"] if json_output else [])]) == 0
+    double.assert_called_once_with()
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    if json_output:
+        assert json.loads(captured.out) == response
+    else:
+        assert captured.out == (
+            'SLUG    SYSTEM  DESCRIPTION\n'
+            'custom  No      (unset)\n'
+            'role    Yes     Role description\n'
+            'task    Yes     "line\\nsecond"\n'
+            'zero    No\n'
+        )
+
+
+@pytest.mark.parametrize("argument", ["task", "-t", "--unknown"])
+def test_typelist_005_cli_rejects_arguments(monkeypatch: pytest.MonkeyPatch,
+                                            capsys: pytest.CaptureFixture[str], argument: str) -> None:
+    double = Mock()
+    monkeypatch.setattr(arkkan, "list_resource_types", double)
+    with pytest.raises(SystemExit) as error:
+        _cli._main(["type", "list", argument])
+    assert error.value.code == 2
+    double.assert_not_called()
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "Use arkkan type list -h for help." in captured.err
+
+
+@pytest.mark.parametrize("json_output", [False, True])
+def test_typelist_006_cli_error(monkeypatch: pytest.MonkeyPatch,
+                                capsys: pytest.CaptureFixture[str], json_output: bool) -> None:
+    response = {"operation_name": "list_resource_types", "message_type": "response",
+                "result": "error", "reason": "Database unavailable."}
+    monkeypatch.setattr(arkkan, "list_resource_types", Mock(return_value=response))
+    assert _cli._main(["type", "list", *(["-j"] if json_output else [])]) == 1
+    captured = capsys.readouterr()
+    if json_output:
+        assert json.loads(captured.out) == response and captured.err == ""
+    else:
+        assert captured.out == "" and captured.err == "arkkan: Database unavailable.\n"
+
+
+def test_typelist_007_empty_result(monkeypatch: pytest.MonkeyPatch,
+                                   capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(arkkan, "list_resource_types", Mock(return_value=_response(
+        "list_resource_types", [])))
+    assert _cli._main(["type", "list"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == "SLUG  SYSTEM  DESCRIPTION\n" and captured.err == ""

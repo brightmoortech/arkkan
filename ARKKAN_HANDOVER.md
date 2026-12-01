@@ -1,5 +1,15 @@
 # Arkkan development handover
 
+## Document Scope
+
+**Audience:** LLM agents continuing an unfinished assignment.
+
+**Purpose:** Enable continuity between LLM sessions without losing relevant context.
+
+**Inclusions:** Current assignment, completed work, work in progress, outstanding activities, unresolved decisions, relevant references, recommended next steps and continuation instructions.
+
+**Exclusions:** New requirements, governance rules, duplicated specifications and implementation authorization.
+
 **Date:** 2026-11-29
 
 **Resume point:** Stage 5 WP1–WP6 complete; independent CLI audit corrections under validation.

@@ -127,8 +127,10 @@ _STATE_HELPERS = (
     ("api_transition_valid", "sql", (("source_state", "text"), ("target_state", "text")), "boolean"),
     ("api_set_states", "plpgsql", (("operation_name", "text"), ("slug", "text"), ("source_state", "text"), ("target_state", "text")), "jsonb"),
 )
-_PUBLIC_FUNCTIONS = _API_WRITES + tuple((name, args, None) for _, name, args in _API_READS) + _API_LIFECYCLE
-_READ_NAMES = frozenset(name for _, name, _ in _API_READS)
+_ORIGINAL_PUBLIC_FUNCTIONS = _API_WRITES + tuple((name, args, None) for _, name, args in _API_READS) + _API_LIFECYCLE
+_TYPE_LIST_FUNCTIONS = (("list_resource_types", (), None),)
+_PUBLIC_FUNCTIONS = _ORIGINAL_PUBLIC_FUNCTIONS + _TYPE_LIST_FUNCTIONS
+_READ_NAMES = frozenset(name for _, name, _ in _API_READS) | {"list_resource_types"}
 
 
 def _role_ready(connection: "Connection[Any]", role: str) -> bool:
@@ -447,7 +449,10 @@ def _api_function_ready(
     return True
 
 
-def _access_ready(connection: "Connection[Any]") -> bool:
+def _access_ready(
+    connection: "Connection[Any]", *,
+    functions: tuple[tuple[str, tuple[tuple[str, str], ...], str | None], ...],
+) -> bool:
     # Earlier checks reject excessive privileges. Here, missing authorized
     # grants are pending work, including an interrupted partial initialization.
     for role in ("arkkan_admin", "arkkan_user"):
@@ -465,7 +470,7 @@ def _access_ready(connection: "Connection[Any]") -> bool:
             (role,),
         ).fetchone()[0]:
             return False
-        for name, arguments, _ in _PUBLIC_FUNCTIONS:
+        for name, arguments, _ in functions:
             if role == "arkkan_user" and name not in _READ_NAMES:
                 continue
             signature = f"arkkan_api.{name}({', '.join(kind for _, kind in arguments)})"
@@ -573,5 +578,17 @@ def _migration_list(root: Path) -> tuple[_Migration, ...]:
                               schema="arkkan_api", defaults=defaults),
             partial(_execute_sql, statement=statement),
         ))
-    _add("037_api_access", _access_ready)
+    _add("037_api_access", partial(_access_ready, functions=_ORIGINAL_PUBLIC_FUNCTIONS))
+    filename = "038_list_resource_types"
+    statement = (folder / f"{filename}.sql").read_text(encoding="utf-8")
+    parts = statement.split("$body$")
+    if len(parts) != 3 or not parts[1].strip():
+        raise ValueError(f"Invalid API function migration: {filename}.")
+    migrations.append(_Migration(
+        filename, partial(_api_function_ready, name="list_resource_types",
+                          language="plpgsql", arguments=(), return_type="jsonb",
+                          body=parts[1], schema="arkkan_api"),
+        partial(_execute_sql, statement=statement),
+    ))
+    _add("039_type_list_access", partial(_access_ready, functions=_TYPE_LIST_FUNCTIONS))
     return tuple(migrations)

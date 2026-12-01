@@ -1,5 +1,15 @@
 # arkkan Backlog
 
+## Document Scope
+
+**Audience:** Product owners, product managers, software architects, developers and LLM agents.
+
+**Purpose:** Maintain a record of deferred improvements for future evaluation, prioritization and implementation planning.
+
+**Inclusions:** Improvement identifiers, descriptions, rationale, intended outcomes, priorities, target phases where agreed, and disposition.
+
+**Exclusions:** Current implementation requirements, unresolved defects blocking stage acceptance, detailed technical designs, test cases and test results.
+
 ## Purpose and maintenance
 
 Record deferred improvements and their intended outcomes without changing approved requirements or authorizing implementation. Functional and Technical Requirements remain authoritative for existing commitments, phase boundaries, and acceptance criteria. This backlog is not a substitute for unresolved defects or unmet mandatory validation criteria.

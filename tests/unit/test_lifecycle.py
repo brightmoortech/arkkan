@@ -31,9 +31,10 @@ def test_s4_024_complete_exports() -> None:
         "add_resource", "update_resource", "add_resource_type",
         "update_resource_type", "delete_resource_type", "get_resource_content",
         "get_resource_info", "get_resource_version_default", "list_resources_matching_type",
+        "list_resource_types",
     }
     assert set(arkkan.__all__) == expected
-    assert len(arkkan.__all__) == 16
+    assert len(arkkan.__all__) == 17
     for name in expected:
         assert callable(getattr(arkkan, name))
         assert getattr(arkkan, name).__doc__

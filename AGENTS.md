@@ -1,31 +1,30 @@
-# Repository Documentation Guide
+# arkkan Agent Instructions
 
-## 1. Document Registry
+## Document Scope
 
-Paths are relative to the repository root. The registry identifies each document's purpose and domain of authority; it does not replace the documents or the assigned task instructions.
+**Audience:** LLM agents working on the project.
 
-| Document | Purpose and authority |
-|---|---|
-| [README.md](README.md) | User-facing project overview, installation, configuration, usage, and operational guidance as functionality becomes available. |
-| [DEVELOPMENT.md](arkkan.wiki/DEVELOPMENT.md) | Contributor and maintainer guidance for development setup, configuration, and test execution. |
-| [FUNCTIONAL_REQ.md](arkkan.wiki/FUNCTIONAL_REQ.md) | Authoritative functional requirements: resource behavior, lifecycle policies, and role capabilities. |
-| [TECHNICAL_REQ.md](arkkan.wiki/TECHNICAL_REQ.md) | Authoritative technical requirements: architecture, schema, interfaces, security, deployment, implementation stages, and acceptance criteria. |
-| [CODING_CONVENTIONS.md](arkkan.wiki/CODING_CONVENTIONS.md) | Approved coding conventions, API boundaries, diagnostics, and dependency management. |
-| [TESTING.md](arkkan.wiki/TESTING.md) | Approved automated testing governance, isolation, execution, evidence, and acceptance rules. |
-| [TEST_SPECIFICATION.md](arkkan.wiki/TEST_SPECIFICATION.md) | Test case definitions and traceability to requirements and acceptance criteria. |
-| [TEST_EXECUTION_PHASE1_STAGE1.md](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE1.md) | Recorded test execution evidence for Phase 1, Stage 1; not a requirements source. |
-| [TEST_EXECUTION_PHASE1_STAGE2.md](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE2.md) | Recorded test execution evidence and closeout status for Phase 1, Stage 2; not a requirements source. |
-| [TEST_EXECUTION_PHASE1_STAGE3.md](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE3.md) | Recorded test execution evidence, review findings and closeout status for Phase 1, Stage 3; not a requirements source. |
-| [TEST_EXECUTION_PHASE1_STAGE4.md](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE4.md) | Recorded test execution evidence, review findings, limitations and acceptance checkpoint for Phase 1, Stage 4; not a requirements source. |
-| [TEST_EXECUTION_PHASE1_STAGE5.md](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE5.md) | Final Stage 5 CLI execution evidence, work-package status, audits, limitations and acceptance checkpoint; not a requirements source. |
-| [DOCUMENT_GOVERNANCE.md](arkkan.wiki/DOCUMENT_GOVERNANCE.md) | Governs authorized document creation, modification, review, auditing, and delivery. |
-| [BACKLOG.md](arkkan.wiki/BACKLOG.md) | Deferred improvements and proposed outcomes; update when items are identified, approved, deferred, or validated. Not a source of implementation authorization. |
-| [AGENTS.md](AGENTS.md) | Repository documentation registry, reading guidance, and maintenance triggers. |
-| [ARKKAN_HANDOVER.md](ARKKAN_HANDOVER.md) | Continuation snapshot through Stage 5 closeout: completed work, validation evidence, acceptance decision and resume guidance; not a requirements source or authorization. |
+**Purpose:** Guide agents in identifying, understanding and complying with applicable project instructions before undertaking a task.
+
+**Inclusions:** Mandatory project instructions, governing document references, task-specific reading guidance and rules for maintaining the instruction set.
+
+**Exclusions:** Document registry entries, detailed governance processes, software requirements, coding standards, test strategy, implementation history and project status.
+
+## 1. Governing Instructions
+
+Follow the assigned task, approved requirements and applicable governing instructions. Read the relevant project documents before undertaking work. Follow externally supplied governing instructions, including the Software Developer prompt, Software Architectural Principles and LLM Clarification Process, when applicable.
+
+For project documentation:
+
+- Comply with [DOCUMENT_GOVERNANCE.md](arkkan.wiki/DOCUMENT_GOVERNANCE.md).
+- Consult [DOCUMENT_REGISTRY.md](arkkan.wiki/DOCUMENT_REGISTRY.md) to identify document locations before creating, modifying or reviewing documentation. Read each applicable document's Document Scope section and comply with its approved boundaries. For documents awaiting scope metadata migration, use the previously approved scope decisions; consult the user if unavailable.
+- Never violate an approved document scope. Follow document governance and the applicable clarification process if no suitable scope exists or ownership is unclear.
+
+This guide and the registry do not authorize implementation, document changes or advancement to another project stage.
 
 ## 2. Document Reading Guidance
 
-Select documents according to the assigned objective and scope. The following sequences identify relevant repository documents; read other applicable instructions and externally supplied governing documents as required by the task, including the Software Architectural Principles and LLM Clarification Process when applicable. For tasks involving document creation or modification, also read `DOCUMENT_GOVERNANCE.md` before making document changes. Do not infer authorization from this guide.
+Select documents according to the assigned objective and scope. The following sequences identify relevant project documents; read other applicable instructions and source documents as required by the task. Use the document registry to locate the listed documents.
 
 | Task | Reading guidance (in order) |
 |---|---|
@@ -34,11 +33,10 @@ Select documents according to the assigned objective and scope. The following se
 | Implement or maintain software | `FUNCTIONAL_REQ.md`, `TECHNICAL_REQ.md`, `CODING_CONVENTIONS.md`, `TESTING.md`, `DEVELOPMENT.md`, `TEST_SPECIFICATION.md`; applicable test execution reports. |
 | Design, execute, or review tests | `FUNCTIONAL_REQ.md`, `TECHNICAL_REQ.md`, `TESTING.md`, `CODING_CONVENTIONS.md`, `TEST_SPECIFICATION.md`, `DEVELOPMENT.md`; applicable test execution reports. |
 | Evaluate deferred improvements or prepare future work | `BACKLOG.md`; applicable functional and technical requirements and governing documents. |
-| Create, modify, or review documentation | `DOCUMENT_GOVERNANCE.md`, the target document, and its applicable authoritative sources from the registry. |
+| Create, modify, or review documentation | `DOCUMENT_GOVERNANCE.md`, `DOCUMENT_REGISTRY.md`, the target document (if it exists), and its applicable authoritative sources. |
 
 ## 3. Maintenance Rules
 
-- Update the registry when a project document is added, removed, renamed, relocated, or its purpose or authority changes. Include new stage test execution reports as they are created.
-- Update reading guidance when document dependencies or applicability change.
-- Do not update this guide merely because the content of a registered document changes without affecting its purpose, authority, location, or reading guidance.
-- Follow the applicable authorization process and `DOCUMENT_GOVERNANCE.md` before modifying this guide.
+- Maintain the document registry in accordance with the document governance process, including registering new stage execution reports as they are created.
+- Update this guide when governing document references, document dependencies or task-specific reading guidance change. Do not update it solely because registered document content changes without affecting these responsibilities.
+- Follow the applicable authorization and document governance processes before modifying this guide.

@@ -1,5 +1,15 @@
 # `arkkan` Technical Requirements
 
+## Document Scope
+
+**Audience:** Software architects, developers, QA engineers and LLM agents.
+
+**Purpose:** Define how arkkan must be designed and implemented to satisfy its functional requirements.
+
+**Inclusions:** Technology selection, software and data architecture, database schemas, security mechanisms, API contracts, CLI command contracts, deployment architecture, technical constraints, implementation phases and acceptance criteria.
+
+**Exclusions:** End-user instructions, coding conventions, development procedures, testing governance, detailed test cases, test results, implementation history and project status.
+
 This document specifies the architecture, PostgreSQL schema, API, security, deployment, and tests for `arkkan`. `FUNCTIONAL_REQ.md` defines resource purposes, lifecycle policies, and role permissions. PostgreSQL functions enforce the business rules; the Python API calls those functions.
 
 ## Technology
@@ -84,7 +94,7 @@ Use two local checkouts of the same Git repository and one version-controlled, p
 
 Each checkout has independent configuration, Python runtime, PostgreSQL instance, and persistent storage, as defined in Data Architecture.
 
-Development is the only checkout used to modify source code. Staging validates a specific committed Git revision, using its own configuration and Python environment. Correct defects in development and deploy the revised commit to staging. Staging infrastructure remains stable across software revisions. See `TESTING.md` for execution and isolation rules.
+Development is the only checkout used to modify source code. Staging validates a specific committed Git revision, using its own configuration and Python environment. Correct defects in development and deploy the revised commit to staging. Staging infrastructure remains stable across software revisions. See `TEST_STRATEGY.md` for execution and isolation rules.
 
 ### Environment Provisioning
 
@@ -223,7 +233,7 @@ Provision `arkkan_env.environment_identity` independently of the application sch
 
 On subsequent `setup` runs verify that the stored identity matches the configured environment. Abort on any mismatch; never overwrite an existing identity. A missing, invalid, or unreadable identity in an existing provisioned environment must not be treated as permission to recreate it. `check` verifies the identity without creating it.
 
-Keep this schema independent of `arkkan` and `arkkan_api` so that application initialization tests can start without either application schema and safety verification can occur before any application reset. Automated database tests, setup, and cleanup must verify the designated staging instance and its stored `staging` identity before proceeding. The guard must fail closed and have no force option or bypass. See `TESTING.md`, Section 5, for test safety enforcement.
+Keep this schema independent of `arkkan` and `arkkan_api` so that application initialization tests can start without either application schema and safety verification can occur before any application reset. Automated database tests, setup, and cleanup must verify the designated staging instance and its stored `staging` identity before proceeding. The guard must fail closed and have no force option or bypass. See `TEST_STRATEGY.md`, Section 5, for test safety enforcement.
 
 ### Data Lifecycle
 
@@ -355,6 +365,20 @@ get_resource_content(slug, version, mode)
 **Return:** Common response JSON. Success `data`: array of `{name, slug, description}`. Error for an unknown type.
 
 **Behavior:** Return all Resource Definitions assigned to the type, regardless of their versions' number or states. A type with no matching resources returns `[]` successfully.
+
+**Authorization:** Read API roles.
+
+#### `list_resource_types`
+
+**Function calls:** `list_resource_types()`
+
+**Purpose:** Discover all registered resource types before creating or finding resources.
+
+**Parameters:** None.
+
+**Return:** Common response JSON. Success `data`: array of objects with `slug` (text), `is_system` (boolean) and `description` (text or JSON `null`).
+
+**Behavior:** Return every registered resource type, including system types and unused custom types, in ascending slug order. Preserve stored descriptions, including empty strings and nulls. Return `[]` successfully if no types exist. Do not change data or expose internal identifiers.
 
 **Authorization:** Read API roles.
 
@@ -680,7 +704,7 @@ Provide an installable Python package exposing the documented public functions. 
 
 ## CLI (Phase 1)
 
-Provide one installable executable named `arkkan` for macOS and Linux. It calls the Python API, which calls the PostgreSQL functions. The CLI does not implement resource policies or access tables directly. Use subcommands, with Unix-style short options where practical; `-h` and `--help` work at every command level. No new database operations are introduced by the CLI.
+Provide one installable executable named `arkkan` for macOS and Linux. It calls the Python API, which calls the PostgreSQL functions. The CLI does not implement resource policies or access tables directly. Use subcommands, with Unix-style short options where practical; `-h` and `--help` work at every command level. Expose only documented database operations through their corresponding public Python API functions.
 
 ### Installation and database access
 
@@ -834,6 +858,7 @@ All positional `SLUG`, `VERSION`, `TYPE`, and `STATE` tokens are passed unchange
 | `arkkan resource info SLUG` | `get_resource_info` | None |
 | `arkkan resource add SLUG VERSION` | `add_resource` | `-t TYPE`, `-n NAME`, `-d DESCRIPTION`, `-f FILE`, `-i VERSION_INFO`, `-s STATE` |
 | `arkkan resource update SLUG` | `update_resource` | `-n NAME`, `-d DESCRIPTION`, `-i VERSION_INFO` with `-v VERSION`; clear options below |
+| `arkkan type list` | `list_resource_types` | None |
 | `arkkan type add TYPE` | `add_resource_type` | `-d DESCRIPTION` |
 | `arkkan type update TYPE` | `update_resource_type` | `-d DESCRIPTION` or `--clear-description` |
 | `arkkan type delete TYPE` | `delete_resource_type` | None |
@@ -857,6 +882,7 @@ All positional `SLUG`, `VERSION`, `TYPE`, and `STATE` tokens are passed unchange
 ### Output and errors
 
 - Default output is human-readable. `resource get` prints **only** the retrieved content to standard output, without headings or metadata; an empty content string succeeds with no content output. Other commands print a concise result including identifying fields or counts as appropriate.
+- `type list` prints all resource types in ascending slug order with columns `SLUG`, `SYSTEM` (`Yes` or `No`) and `DESCRIPTION`. Show null descriptions as `(unset)` and empty descriptions as blank. Escape nonprintable characters in human-readable rows; do not truncate stored descriptions. No filter or positional argument is supported. An empty result prints the column headings.
 - With `-j`, write the complete common API response JSON (including `data` or `reason`) to standard output. Do not duplicate this JSON schema in CLI documentation.
 - Report human-readable errors on standard error, never mixing errors with resource content. Use exit code `0` for success, `1` for API/authorization/database failures, and `2` for command syntax or local input errors, including invalid or missing CLI configuration or profile selection. For `-j`, write the normalized API error JSON to standard output when an API response exists, while still returning a nonzero exit code. CLI-only parsing errors may use standard error without a JSON envelope.
 - Reject unknown subcommands/options, missing required values, conflicting setters/clearers, and invalid argument combinations **before** making database calls. `arkkan -h`, `arkkan resource -h`, `arkkan type -h`, and each individual command's `-h` must show relevant help.

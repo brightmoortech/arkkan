@@ -1,5 +1,15 @@
 # arkkan
 
+## Document Scope
+
+**Audience:** End users, system administrators and developers consuming the public API.
+
+**Purpose:** Enable users to understand, install, configure and operate arkkan.
+
+**Inclusions:** Product overview, system requirements, installation, configuration, initialization, CLI and Python API usage, examples and troubleshooting.
+
+**Exclusions:** Internal architecture, development procedures, implementation plans, project status, test cases, test results, audit findings and development history.
+
 ## Overview
 
 `arkkan` is a centralized repository for versioned prompt resources, designed
@@ -38,8 +48,7 @@ For development setup and automated testing, see [DEVELOPMENT.md](arkkan.wiki/DE
 
 ## CLI Reference
 
-All 16 specified operations are implemented and validated through the CLI.
-Stage 5 WP1–WP6 are complete; owner acceptance is pending.
+Use the following commands to manage and retrieve resources and resource types.
 
 Install or refresh the executable from the project root in the existing virtual
 environment:
@@ -70,6 +79,7 @@ There is no password option or setup subcommand.
 | `arkkan resource info SLUG` | Show metadata and all version states, without content. |
 | `arkkan resource add SLUG VERSION` | Create a version; accepts `-t TYPE`, `-n NAME`, `-d DESCRIPTION`, `-f FILE`, `-i VERSION_INFO`, `-s STATE`. |
 | `arkkan resource update SLUG` | Set or clear resource/version metadata as described below. |
+| `arkkan type list` | List all resource types in slug order, showing system status and descriptions. |
 | `arkkan type add TYPE` | Create a custom type; optional `-d DESCRIPTION`. |
 | `arkkan type update TYPE` | Supply exactly one of `-d DESCRIPTION` or `--clear-description`. |
 | `arkkan type delete TYPE` | Delete an unused custom type. |
@@ -129,6 +139,7 @@ arkkan resource add example v1 -t task -f prompt.txt -s enabled_default
 arkkan resource update example -d ''
 arkkan resource update example --clear-description
 arkkan resource update example -v v1 -i 'Initial version'
+arkkan type list
 arkkan type add custom -d 'Custom resources'
 arkkan type update custom --clear-description
 ```
@@ -207,7 +218,7 @@ Automated tests reset staging application data and must not overlap manual testi
 
 Install the package in the project virtual environment using the
 [development setup](arkkan.wiki/DEVELOPMENT.md#development-setup). Run consuming
-Python programs with that environment's interpreter. All 16 public operations
+Python programs with that environment's interpreter. All 17 public operations
 are exported from `arkkan`; underscore-prefixed modules are internal.
 
 The read functions are:
@@ -217,6 +228,7 @@ from arkkan import (
     get_resource_content,
     get_resource_info,
     get_resource_version_default,
+    list_resource_types,
     list_resources_matching_type,
 )
 
@@ -255,7 +267,9 @@ else:
 `get_resource_info(slug)` returns metadata and all version states without content;
 `get_resource_version_default(slug)` identifies the default version;
 `list_resources_matching_type(type_slug)` returns resource metadata for a type,
-including resources with no versions. See the technical requirements for full
+including resources with no versions. `list_resource_types()` returns all registered
+resource types in slug order with their stored descriptions and system-type flags.
+See the technical requirements for full
 response payloads and PostgreSQL selection policies. See
 [the Stage 4 report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE4.md) for validation results and revisions.
 

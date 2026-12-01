@@ -1,6 +1,16 @@
 # arkkan Test Specification
 
-Test governance is defined in `TESTING.md`. Test cases map to the applicable
+## Document Scope
+
+**Audience:** Software developers, QA engineers and LLM agents.
+
+**Purpose:** Define individual test cases in accordance with the approved requirements and test strategy.
+
+**Inclusions:** Test case identifiers, objectives, requirement traceability, preconditions, test inputs, actions and expected outcomes.
+
+**Exclusions:** Test strategy, testing governance, actual execution results, defect reports, implementation history and development procedures.
+
+Test governance is defined in `TEST_STRATEGY.md`. Test cases map to the applicable
 sections of `TECHNICAL_REQ.md`. This specification covers only the authorized
 implementation scope and expands with subsequent stages. Each test identifier
 denotes an executable test function. Parameterized functions exercise multiple
@@ -77,8 +87,8 @@ PostgreSQL behavior are verified separately in the integration suite.
 | S2-021 | Environment Identity; Security | `test_s2_021_invalid_identity_structure`: reject missing or invalid relation/protection metadata. |
 | S2-022 | Environment Identity | `test_s2_022_identity_mismatch`: reject development and production identities when staging is expected. |
 | S2-023 | Environment Provisioning; Technology | `test_s2_023_connected_target_verification`: verify database, role, internal port, PostgreSQL version, superuser status and container address. |
-| S2-024 | Environment Identity; TESTING.md Section 5 | `test_s2_024_guard_fails_closed`: reject unsafe configuration, target connection or identity before exposing a database connection to a test. |
-| S2-025 | Environment Identity; TESTING.md Section 5 | `test_s2_025_guard_accepts_verified_staging`: yield a connection only after staging verification in a read-only transaction. |
+| S2-024 | Environment Identity; TEST_STRATEGY.md Section 5 | `test_s2_024_guard_fails_closed`: reject unsafe configuration, target connection or identity before exposing a database connection to a test. |
+| S2-025 | Environment Identity; TEST_STRATEGY.md Section 5 | `test_s2_025_guard_accepts_verified_staging`: yield a connection only after staging verification in a read-only transaction. |
 | S2-026 | Credential Management; Security | `test_s2_026_reject_implicit_connection_overrides`: reject inherited libpq overrides without displaying their values. |
 | S2-031 | Environment Architecture | `test_s2_031_reject_nonlocal_docker`: reject a remote Docker endpoint. |
 | S2-032 | Environment Provisioning; Configuration Management | `test_s2_032_compose_preserves_infrastructure`: use explicit configuration and non-recreating, targeted Compose startup; do not inherit alternate Compose settings or passwords. |
@@ -370,7 +380,7 @@ transactions and cumulative integration validation are covered by WP5.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
-| S4-024 | Python Interface; public exports | `test_s4_024_complete_exports`: exactly all 16 specified operations are exported, callable and documented. |
+| S4-024 | Python Interface; public exports | `test_s4_024_complete_exports`: exactly all 17 specified operations are exported, callable and documented. |
 | S4-025 | Admin API / Delete and State Operations | `test_s4_025_mapping`: route all seven operations with exact positional/keyword arguments, default false force, literal Unicode/SQL-like text, blanks, nulls and invalid states for SQL validation. |
 | S4-026 | set_resource_state / force | `test_s4_026_force_mapping`: preserve explicit false, true and SQL NULL using positional and keyword calls. |
 | S4-027 | Python input validation; safe errors | `test_s4_027_invalid_types`: reject booleans and other non-text values in every text position, and non-boolean/non-null force values, without execution or exposing input. |
@@ -496,7 +506,7 @@ without disclosure or data changes. No database safety guard is changed.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
-| S5-030 | CLI / no password flag; Security / credential confidentiality | `test_s5_030_password_diagnostics`: installed executable rejects separate and equals password forms at root, both groups and all 16 operations; exit 2, no stdout or password disclosure, useful password-file guidance. |
+| S5-030 | CLI / no password flag; Security / credential confidentiality | `test_s5_030_password_diagnostics`: installed executable rejects separate and equals password forms at root, both groups and all 17 operations; exit 2, no stdout or password disclosure, useful password-file guidance. |
 | S5-031 | CLI / nested validation before API; Security | `test_s5_031_nested_password_errors`: password arguments preceding nested commands, mixed syntax errors and extra tokens after `--` remain confidential; no public API is called. |
 | S5-032 | CLI / preserve literal identifiers | `test_s5_032_password_like_literal`: legitimate password-like slugs after `--` are passed unchanged; diagnostic protection does not introduce value validation. |
 | S5-033 | CLI / exact content, complete JSON, streams and exit codes | `test_s5_033_unicode_subprocess_output`: ASCII, Latin-1 and ASCII/backslashreplace process settings with UTF-8 mode/coercion disabled preserve UTF-8 Unicode/BOM/CRLF/whitespace/empty content, metadata, complete success/error JSON, stream routing and success/API-error exits. |
@@ -516,8 +526,8 @@ resource-version arguments retain their meanings.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
-| S5-036 | CLI help at every command level; Coding Conventions / Help Layout Standard | `test_s5_036_help_layout`: verify root, both operational groups and all 16 operations; both help aliases produce identical output at narrow and wide terminal widths, with approved section order, indentation, spacing, lowercase product naming, complete command and option inventories, no database/API work, and successful exit. |
-| S5-037 | Coding Conventions / Option Description Guidelines; CLI command and output contracts | `test_s5_037_help_semantics`: verify command-specific descriptions, required arguments, accepted values, defaults, retrieval fallback, metadata clearing, content input, lifecycle restrictions, destructive consequences, role prerequisites, output and exit codes for all 16 operations. |
+| S5-036 | CLI help at every command level; Coding Conventions / Help Layout Standard | `test_s5_036_help_layout`: verify root, both operational groups and all 17 operations; both help aliases produce identical output at narrow and wide terminal widths, with approved section order, indentation, spacing, lowercase product naming, complete command and option inventories, no database/API work, and successful exit. |
+| S5-037 | Coding Conventions / Option Description Guidelines; CLI command and output contracts | `test_s5_037_help_semantics`: verify command-specific descriptions, required arguments, accepted values, defaults, retrieval fallback, metadata clearing, content input, lifecycle restrictions, destructive consequences, role prerequisites, output and exit codes for all 17 operations. |
 
 ## CLI configuration and connection profiles
 
@@ -560,6 +570,21 @@ password settings are supplied with unusable targets so a regression cannot
 silently redirect a test to another real database. Native macOS and Linux
 installation and real staging PostgreSQL execution remain mandatory validation
 where applicable; unit tests and simulated targets alone do not establish them.
+
+## Resource type discovery
+
+Trace these cases to `FUNCTIONAL_REQ.md` / Resource Types and `TECHNICAL_REQ.md` / `list_resource_types` and CLI command reference. All database tests use the mandatory staging isolation controls. Existing S2-059–060, S3-028–029, S4-024, S4-030, S5-030, S5-036–037 and PROF-016 also exercise the expanded migration, API, permission, CLI and help contracts.
+
+| ID | Requirement / acceptance criterion | Test and expected outcome |
+|---|---|---|
+| TYPELIST-001 | SQL operation, permissions and migration safety | `tests/integration/test_db_initialization.py::test_typelist_001_sql_upgrade_and_access`: upgrade the existing 37-migration database using migrations 038 and 039; return all system and custom types with exact stored fields in slug order under both authorized roles; preserve all resource data; reconcile a missing grant and verify idempotent reruns. |
+| TYPELIST-002 | Python read wrapper | `tests/unit/test_read.py::test_typelist_002_python_mapping`: call the zero-argument operation and return success/error envelopes unchanged. |
+| TYPELIST-003 | Python signature | `tests/unit/test_read.py::test_typelist_003_python_rejects_arguments`: reject positional and named arguments without calling the database boundary. |
+| TYPELIST-004 | CLI output | `tests/unit/test_cli.py::test_typelist_004_cli_output`: verify mapping, column layout, system flags, null and empty descriptions, escaped nonprintable characters and full JSON output. |
+| TYPELIST-005 | CLI argument rejection | `tests/unit/test_cli.py::test_typelist_005_cli_rejects_arguments`: reject filters, arguments and unsupported options without calling the API; report relevant help. |
+| TYPELIST-006 | CLI errors | `tests/unit/test_cli.py::test_typelist_006_cli_error`: return exit 1 with safe standard-error diagnostics or the common JSON error response. |
+| TYPELIST-007 | Empty listing | `tests/unit/test_cli.py::test_typelist_007_empty_result`: return exit 0 and column headings for an empty collection. |
+| TYPELIST-008 | Grant planning | `tests/unit/test_initialization.py::test_typelist_008_access_readiness`: check the new function's permission for both roles, report pending work if either grant is absent. |
 
 ## Staging orchestration utility
 

@@ -117,13 +117,13 @@ def test_s2_060_clean_initialization_and_dry_run(_clean_application: None) -> No
     for args in ((), ("--check",)):
         result = _cli(*args)
         assert result.returncode == 0, result.stderr
-        assert result.stdout.count("[PENDING]") == 37
+        assert result.stdout.count("[PENDING]") == 39
         assert "[APPLIED]" not in result.stdout
         with _staging_connection(_ROOT) as connection:
             assert _state(connection) == before
     result = _cli("--apply")
     assert result.returncode == 0, result.stderr
-    assert result.stdout.count("[APPLIED]") == 37
+    assert result.stdout.count("[APPLIED]") == 39
     with _staging_connection(_ROOT) as connection:
         after = _state(connection)
         assert after[2] == before[2] == [(True, "staging")]
@@ -138,14 +138,14 @@ def test_s2_060_clean_initialization_and_dry_run(_clean_application: None) -> No
             SELECT COUNT(*) FROM pg_catalog.pg_proc AS p
             JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
             WHERE n.nspname = 'arkkan_api'
-        """).fetchone() == (18,)
+        """).fetchone() == (19,)
         seeds = json.loads((_ROOT / "sql/migrations/012_resource_types.json").read_text())
         assert connection.execute("""
             SELECT slug, description, is_system FROM arkkan.resource_types ORDER BY slug
         """).fetchall() == [(slug, seeds[slug], True) for slug in sorted(seeds)]
     result = _cli("--apply")
     assert result.returncode == 0, result.stderr
-    assert result.stdout.count("[UNCHANGED]") == 37
+    assert result.stdout.count("[UNCHANGED]") == 39
     assert "[APPLIED]" not in result.stdout
     with _staging_connection(_ROOT) as connection:
         assert _state(connection) == after
@@ -529,7 +529,9 @@ def _call(connection: "Connection[Any]", name: str, *arguments: Any) -> dict[str
     assert response["result"] in ("success", "error")
     if response["result"] == "success":
         assert set(response) == {"operation_name", "message_type", "result", "data"}
-        assert isinstance(response["data"], list if name == "list_resources_matching_type" else dict)
+        assert isinstance(response["data"], list if name in {
+            "list_resources_matching_type", "list_resource_types",
+        } else dict)
     else:
         assert set(response) == {"operation_name", "message_type", "result", "reason"}
         assert isinstance(response["reason"], str) and response["reason"].strip()
@@ -1197,7 +1199,7 @@ def test_s3_028_final_role_permissions(_initialized: None, role: str) -> None:
 
 def test_s3_029_access_reconciliation_and_rollback(_clean_application: None) -> None:
     with _staging_connection(_ROOT) as connection:
-        migrations = _migration_list(_ROOT)
+        migrations = _migration_list(_ROOT)[:37]
         _run_migrations(connection, migrations[:-1], apply=True,
                         lock_key=_LOCK, report=lambda message: None)
         _records(connection)
@@ -1219,8 +1221,14 @@ def test_s3_029_access_reconciliation_and_rollback(_clean_application: None) -> 
         assert _snapshot(connection) == before
         connection.execute('GRANT USAGE ON SCHEMA arkkan_api TO arkkan_admin')
     plan = _run(apply=False)
-    assert [line for line in plan if line.startswith('[PENDING]')] == ['[PENDING] 037_api_access']
-    assert [line for line in _run(apply=True) if line.startswith('[APPLIED]')] == ['[APPLIED] 037_api_access']
+    assert [line for line in plan if line.startswith('[PENDING]')] == [
+        '[PENDING] 037_api_access', '[PENDING] 038_list_resource_types',
+        '[PENDING] 039_type_list_access',
+    ]
+    assert [line for line in _run(apply=True) if line.startswith('[APPLIED]')] == [
+        '[APPLIED] 037_api_access', '[APPLIED] 038_list_resource_types',
+        '[APPLIED] 039_type_list_access',
+    ]
     with _staging_connection(_ROOT) as connection:
         assert _snapshot(connection) == before
         connection.execute('REVOKE EXECUTE ON FUNCTION arkkan_api.get_resource_info(text) FROM arkkan_user')
@@ -1269,3 +1277,36 @@ def test_s3_032_concurrent_default_promotions(_initialized: None) -> None:
         assert len(rows) == 3
         assert sum(state == 'enabled_default' for _, state in rows) == 1
         assert all(state in ('enabled', 'enabled_default') for _, state in rows)
+
+def test_typelist_001_sql_upgrade_and_access(_clean_application: None) -> None:
+    from psycopg import sql
+
+    migrations = _migration_list(_ROOT)
+    with _staging_connection(_ROOT) as connection:
+        _run_migrations(connection, migrations[:37], apply=True,
+                        lock_key=_LOCK, report=lambda message: None)
+        _records(connection)
+        connection.execute("UPDATE arkkan.resource_types SET description = NULL WHERE slug = 'custom'")
+        before = _snapshot(connection)
+        expected = [dict(zip(("slug", "description", "is_system"), row)) for row in
+                    connection.execute("SELECT slug, description, is_system FROM arkkan.resource_types "
+                                       "ORDER BY slug").fetchall()]
+    assert [line for line in _run(apply=False) if line.startswith("[PENDING]")] == [
+        "[PENDING] 038_list_resource_types", "[PENDING] 039_type_list_access",
+    ]
+    assert [line for line in _run(apply=True) if line.startswith("[APPLIED]")] == [
+        "[APPLIED] 038_list_resource_types", "[APPLIED] 039_type_list_access",
+    ]
+    with _staging_connection(_ROOT) as connection:
+        assert _snapshot(connection) == before
+        for role in ("arkkan_admin", "arkkan_user"):
+            with connection.transaction(force_rollback=True):
+                connection.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))
+                assert _call(connection, "list_resource_types")["data"] == expected
+        connection.execute("REVOKE EXECUTE ON FUNCTION arkkan_api.list_resource_types() FROM arkkan_user")
+    assert [line for line in _run(apply=True) if line.startswith("[APPLIED]")] == [
+        "[APPLIED] 039_type_list_access",
+    ]
+    assert not any(line.startswith("[APPLIED]") for line in _run(apply=True))
+    with _staging_connection(_ROOT) as connection:
+        assert _snapshot(connection) == before

@@ -115,6 +115,15 @@ def test_s4_030_write_and_read_contracts(api: Callable[..., dict]) -> None:
         assert "content" not in data
         assert _success(api("get_resource_version_default", slug, role=role))["version"] == "v1"
         assert len(_success(api("list_resources_matching_type", "custom", role=role))) == 1
+        types = _success(api("list_resource_types", role=role))
+        assert len(types) == 8
+        assert [item["slug"] for item in types] == sorted(item["slug"] for item in types)
+        assert {item["slug"] for item in types if item["is_system"]} == {
+            "constraints", "extensions", "process", "role", "rubric", "task", "templates",
+        }
+        assert next(item for item in types if item["slug"] == "custom") == {
+            "slug": "custom", "description": None, "is_system": False,
+        }
     with _staging_connection(_ROOT) as connection:
         assert connection.execute("SELECT description FROM arkkan.resource_types WHERE slug='custom'").fetchone() == (None,)
         assert connection.execute("SELECT version_info FROM arkkan.resource_versions WHERE version='v2'").fetchone() == ("revised",)

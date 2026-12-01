@@ -46,6 +46,15 @@ def get_resource_content(
     return _read_call(operation_name, (slug, version, mode))
 
 
+def list_resource_types() -> dict[str, Any]:
+    """Return all resource types, ordered by slug, in the common JSON response.
+
+    Include the stored description and system flag for each type. Database
+    failures return an error response. Unexpected arguments raise TypeError.
+    """
+    return _read_call("list_resource_types", ())
+
+
 def list_resources_matching_type(type_slug: str) -> dict[str, Any]:
     """Return resource metadata for type_slug in the common JSON response.
 

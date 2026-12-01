@@ -73,6 +73,7 @@ _COMMAND_SUMMARIES = {
         "state-matching": "Change the state of versions matching a specified state.",
     },
     "arkkan type": {
+        "list": "List all resource types, system status and descriptions.",
         "add": "Create a resource type.",
         "update": "Modify a resource type description.",
         "delete": "Delete an unused custom resource type.",
@@ -493,10 +494,19 @@ def _parser(arguments: list[str]) -> argparse.ArgumentParser:
     resource_type = groups.add_parser(
         "type", help="Manage resource types", allow_abbrev=False,
         read_only_help=False,
-        description="Organize prompt resources by their role and purpose. Create custom "
-                    "resource types, clarify their descriptions or remove unused custom types.",
+        description="Organize prompt resources by their role and purpose. Discover available "
+                    "types, create custom types, clarify their descriptions or remove unused "
+                    "custom types.",
     )
     type_commands = resource_type.add_subparsers(dest="command", required=True, parser_class=parser_type)
+    list_types = type_commands.add_parser(
+        "list", allow_abbrev=False, read_only_help=True,
+        description="View all resource types to identify which type to use when creating "
+                    "or finding resources.\n\n"
+                    "The output lists each slug, whether it is a protected system type "
+                    "and its description, in ascending slug order.",
+    )
+    list_types.add_argument("-j", action="store_true", help=_JSON_HELP)
     for name, description in (
         ("add", "Classify resources by creating an administrator-managed resource "
                 "type with a unique, "
@@ -634,6 +644,8 @@ def _read_response(args: argparse.Namespace) -> dict[str, Any]:
             return arkkan.get_resource_content(args.slug, args.version)
         return arkkan.get_resource_content(args.slug, args.version, args.mode)
     if args.command == "list":
+        if args.group == "type":
+            return arkkan.list_resource_types()
         return arkkan.list_resources_matching_type(args.type_slug)
     if args.command == "default":
         return arkkan.get_resource_version_default(args.slug)
@@ -678,6 +690,24 @@ def _print_result(response: dict[str, Any], json_output: bool) -> int:
         if operation == "get_resource_content":
             # Preserve content exactly, including empty content and final newlines.
             sys.stdout.write(data["content"])
+        elif operation == "list_resource_types":
+            rows = [("SLUG", "SYSTEM", "DESCRIPTION")]
+            for item in data:
+                slug = item["slug"]
+                description = item["description"]
+                # Keep each record on one line without emitting control characters.
+                if description is None:
+                    description = "(unset)"
+                elif description and not description.isprintable():
+                    description = json.dumps(description, ensure_ascii=True)
+                rows.append((
+                    slug if slug.isprintable() else json.dumps(slug, ensure_ascii=True),
+                    "Yes" if item["is_system"] else "No",
+                    description,
+                ))
+            width = max(len(row[0]) for row in rows)
+            for slug, system, description in rows:
+                print(f"{slug:<{width}}  {system:<6}  {description}".rstrip())
         elif operation == "list_resources_matching_type":
             if not data:
                 print("No resources found.")

@@ -1,5 +1,15 @@
 # arkkan Test Execution Report
 
+## Document Scope
+
+**Audience:** Software developers, QA engineers, project owners and LLM agents.
+
+**Purpose:** Provide verifiable evidence of actual test execution and its outcomes for a specific implementation stage.
+
+**Inclusions:** Tested software revision, test environment, execution date, executed commands, test results, failures, skipped or blocked tests, limitations and retest results.
+
+**Exclusions:** Test strategy, test case definitions, software requirements, implementation instructions, development history and future implementation plans.
+
 ## Phase 1, Stage 4: Python API
 
 - Execution date: 2026-11-25; documentation closeout: 2026-11-26.

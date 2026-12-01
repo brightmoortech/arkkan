@@ -1,6 +1,16 @@
 
 # `arkkan` Functional Requirements
 
+## Document Scope
+
+**Audience:** Product owners, product managers, software architects, developers and LLM agents.
+
+**Purpose:** Define what arkkan must do and the business rules governing its behavior.
+
+**Inclusions:** Product scope, functional capabilities, resource concepts, lifecycle policies, business rules, user roles and access policies.
+
+**Exclusions:** Technical architecture, technology selection, database schemas, API signatures, CLI syntax, implementation plans, testing procedures, test results and operating instructions.
+
 ## Overview
 
 `arkkan` is a PromptDB that serves as a centralized repository for prompt resources, making them available for discovery and retrieval by authorized applications.
@@ -30,7 +40,7 @@ Resource Metadata includes the slug, name, description, and type. The slug and t
 | Templates     | These are template documents that the prompt may instruct the LLM to load and complete such as report generation.                                                                                                                                   |
 | Extensions    | A generic catch-all extension to the prompt.                                                                                                                                                                                                        |
 
-Resource types are controlled values managed by `arkkan` administrators. The types above are the initial values. Administrators may add new types and delete unused administrator-created types. The seven predefined types cannot be deleted. Type identifiers cannot be renamed; type descriptions may be updated for clarity or correctness.
+Resource types are controlled values managed by `arkkan` administrators. The types above are the initial values. Administrators may add new types and delete unused administrator-created types. The seven predefined types cannot be deleted. Type identifiers cannot be renamed; type descriptions may be updated for clarity or correctness. Authorized users and administrators can list all registered resource types, including their identifiers, descriptions and whether each is a protected system type.
 
 ## Resource Versions
 A Resource may have multiple versions. Versions are introduced due to enhancements, upgrades, and general maintenance. To minimize risk, clients can continue to use the same  version of a Resource until they explicitly switch to the new one. 

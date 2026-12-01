@@ -1,9 +1,56 @@
 # arkkan Development Guide
 
-This guide is for contributors and maintainers of `arkkan`. For the project
-purpose and user-facing documentation, see [README.md](../README.md).
+## Document Scope
+
+**Audience:** Software developers and LLM agents.
+
+**Purpose:** Enable developers to establish, manage and operate the arkkan development and staging environments efficiently.
+
+**Inclusions:** Repository setup, prerequisites, environment configuration, dependency installation, database provisioning, development workflows, test execution, environment management tools, command examples, troubleshooting and a Quick Reference section near the beginning covering commonly used developer commands and their purposes.
+
+**Exclusions:** End-user operating instructions, software requirements, architectural specifications, coding standards, test strategy, test case definitions, test results and project status.
+
+## Mandatory Rules
+
+**Modify source code only in development.** Use staging to validate a specific committed Git revision. Do not edit source files in staging or discard existing changes to prepare a checkout.
+
+**Never bypass environment verification or test safety controls.** Run automated database tests only against the independently verified staging instance. Do not run concurrent database suites or retain valuable data in staging. Follow [Test Strategy](TEST_STRATEGY.md).
+
+**Never delete persistent storage, overwrite credentials or modify unrelated infrastructure to resolve a setup or test failure.** The only staging storage deletion described in this guide is the explicitly authorized and interactively confirmed `stage.py --rebuild` operation. Stop and investigate if the intended target cannot be verified.
+
+Use the selected checkout's own Python environment and configuration. Protect credentials, prompt content and test evidence. If an operation fails, inspect its diagnostics before retrying; never proceed by weakening safety controls.
+
+## Quick Reference
+
+Run commands from the indicated checkout's repository root unless stated otherwise. Use the local `.venv` interpreter and executable rather than a system-wide installation for development and validation. Detailed prerequisites and procedures follow below.
+
+| Activity | Checkout | Command |
+|---|---|---|
+| Set up Python and run unit tests | Either | `./scripts/bootstrap.sh` |
+| Set up Python without running tests | Either | `./scripts/bootstrap.sh --skip-tests` |
+| Refresh the editable package and entry points after metadata changes | Either | `.venv/bin/python -m pip install --no-deps --no-build-isolation -e .` |
+| Provision or start PostgreSQL | Either | `.venv/bin/python scripts/manage_environment.py setup` |
+| Verify the environment without changes | Either | `.venv/bin/python scripts/manage_environment.py check` |
+| Inspect pending database migrations without changes | Either | `.venv/bin/python scripts/init_db.py --check` |
+| Initialize or update the verified application database | Either | `.venv/bin/python scripts/init_db.py --apply` |
+| Prepare staging at a committed revision | Development | `.venv/bin/python scripts/stage.py --revision REVISION` |
+| Prepare staging and run all suites | Development | `.venv/bin/python scripts/stage.py --suite all` |
+| Prepare staging and run one suite | Development | `.venv/bin/python scripts/stage.py --suite integration` |
+| Run unit tests directly | Either | `.venv/bin/python -m pytest tests/unit -v` |
+| Run integration tests directly | Staging | `.venv/bin/python -m pytest tests/integration -v --durations=10` |
+| Run end-to-end tests directly | Staging | `.venv/bin/python -m pytest tests/e2e -v --durations=10` |
+| Inspect CLI help without database access | Either | `.venv/bin/arkkan -h` |
+| Install or reinstall the separate system-wide CLI | Development | `bash scripts/install_arkkan.sh` |
+
+Replace `REVISION` with a commit, branch or tag. `stage.py` defaults to `origin/main` when no revision is specified. For direct database test execution, verify staging first and ensure no other staging operation is running. See [Automated Tests](#automated-tests). For destructive staging rebuilds, consult [Staging orchestration utility](#staging-orchestration-utility); do not use rebuild as a routine preparation step.
 
 ## Development Setup
+
+### Repository checkouts
+
+Maintain two independent Git checkouts of the same repository: `develop/arkkan/` for source changes and `stage/arkkan/` for validation. Use the same configured `origin` URL for both. If creating the local checkouts for the first time, clone the repository separately into those directories under the chosen workspace root; do not overwrite an existing checkout. Keep each checkout's `.env`, `.venv` and external PostgreSQL storage independent. See [Technical Requirements](TECHNICAL_REQ.md) for the environment architecture.
+
+### Bootstrap
 
 Use Python 3.12.10 on macOS for Phase 1. From the repository root, run:
 
@@ -22,6 +69,27 @@ are pinned in `requirements-bootstrap.txt`, runtime dependencies in
 The PostgreSQL driver uses Psycopg 3 with the binary distribution.
 These pins identify package versions; they do not guarantee
 an offline or byte-identical build.
+
+### Separate installations
+
+Each checkout has its own `.venv` and editable `arkkan` installation. The development installation references the development `src/arkkan/` directory; the staging installation references staging's `src/arkkan/` directory. Changes to development source do not change the staging installation. Staging uses the source of the selected committed revision.
+
+Dependencies are installed normally. Editable installation registers the local package and its CLI entry point without copying the package source into the virtual environment. Keep the corresponding source directory available. Rerun bootstrap when dependency manifests change. To refresh package metadata and CLI entry points using the already installed pinned dependencies, run from the appropriate checkout:
+
+```bash
+.venv/bin/python -m pip install --no-deps --no-build-isolation -e .
+```
+
+### Optional system-wide CLI installation
+
+For a separate normal (non-editable) CLI installation from development, use the developer installation utility. Run as your normal user with sudo access; pipx and Python 3.12.10 must be installed. The utility expects the source at `~/development/develop/arkkan` and the global executable at `/usr/local/bin/arkkan`.
+
+```bash
+bash scripts/install_arkkan.sh --help
+bash scripts/install_arkkan.sh
+```
+
+Review the installation or reinstallation prompt before confirming. The utility preserves user configuration, profile state and password files. Rerun it when you want the system-wide package to reflect source changes. Use `.venv/bin/arkkan` instead of the global executable for checkout-specific validation. End-user CLI setup and operation belong in [README.md](../README.md).
 
 ## Configuration
 
@@ -46,21 +114,15 @@ optional values follow libpq defaults when omitted. The resource API configurati
 load `.env` automatically. The provisioning configuration validator does not
 open a database connection or alter any files. The CLI instead resolves named
 connection profiles from `~/.config/arkkan/cli.config.toml`, with selection state
-in `~/.local/state/arkkan/cli.state.toml`. See the [CLI reference](../README.md#cli-connection-profiles)
-for setup and profile selection. These files do not change provisioning or direct
-Python API configuration.
+in `~/.local/state/arkkan/cli.state.toml`. These files do not change provisioning or direct Python API configuration. Use `.venv/bin/arkkan config init -h` and `.venv/bin/arkkan profile -h` for configuration and selection guidance. End-user setup instructions belong in [README.md](../README.md).
 
 ## PostgreSQL Environment Provisioning
 
 ### Local configuration and credentials
 
 Use the development checkout for changes and a separate staging checkout of a
-committed revision for validation. Bootstrap each checkout independently. Copy
-`.env.example` to `.env` if `.env` does not already exist, then supply values
-for that environment. The environment architecture is defined in Technical Requirements. The local
-ports were changed from the original proposals to avoid conflicts with
-existing infrastructure.
-The following non-secret values describe the validated local configuration;
+committed revision for validation. Bootstrap each checkout independently. If `.env` does not already exist, copy `.env.example` to `.env`, then supply values for that environment. Never overwrite an existing local configuration. The environment architecture is defined in [Technical Requirements](TECHNICAL_REQ.md).
+The following non-secret values describe the local configuration;
 ports and paths remain configurable, not application defaults.
 
 | Setting | Development | Staging |
@@ -189,7 +251,11 @@ Run from the bootstrapped development checkout, with Docker Desktop running and 
 .venv/bin/python scripts/stage.py --suite e2e
 ```
 
-Preparation alone is the default; `--suite all` runs all three suites, while `--suite unit`, `--suite integration`, or `--suite e2e` runs the corresponding suite. Replace `v1.0` with an actual available commit, branch or tag. `--stage-dir` overrides the staging path while retaining the `stage/arkkan` directory convention. The development copy's bootstrap is run with `--skip-tests --project-root` targeting staging, so even historical revisions with the compatible pinned manifest layout can be prepared without running their bootstrap's default unit tests. The selected revision's manifests, package, environment manager, database initializer and tests are used. Both normal and rebuild modes run `scripts/init_db.py --apply` after PostgreSQL verification; the initializer verifies all migration steps before reporting success. Normal mode preserves existing data and applies pending migrations; rebuild creates the required database objects and mandatory seed data in fresh storage. Initialization failure prevents testing. Test fixtures retain their own setup and cleanup responsibilities, so the database state after testing need not match its initialized state. Older revisions without compatible provisioning and test contracts are not guaranteed to work. The bootstrap's no-argument behavior is unchanged.
+Preparation alone is the default. Use `--suite all` for all three suites or `--suite unit`, `--suite integration` or `--suite e2e` for one suite. Replace `v1.0` with an available commit, branch or tag. Use `--stage-dir` to specify an alternate staging checkout that follows the `stage/arkkan` directory convention.
+
+The development bootstrap runs with `--skip-tests --project-root` targeting staging. The selected revision supplies the dependency manifests, package, environment manager, database initializer and tests. Older revisions without compatible provisioning and test contracts are not guaranteed to work.
+
+Both normal and rebuild modes run `scripts/init_db.py --apply` after PostgreSQL verification. Normal mode preserves existing data and applies pending migrations; rebuild initializes fresh storage. Initialization failure prevents testing. Test fixtures manage their own setup and cleanup, so the database state after testing need not match its initialized state.
 
 `--rebuild` is an explicit operator action, not a test or cleanup operation:
 
@@ -203,26 +269,9 @@ Execution logs are mode `0600`, named with UTC timestamp, resolved commit prefix
 
 ## Application Database Initialization
 
-Stage 2 was accepted on November 24, 2026. Stage 3 implements all 16 PostgreSQL
-resource operations, including the three `get_resource_content` signatures.
-Migrations 013–036 add private helpers and public functions; migration 037
-grants schema usage and appropriate function execution to `arkkan_admin` and
-`arkkan_user`. Ordinary roles have no direct application-table or private-helper
-access. Stage 4 WP2 provides Python read wrappers, and WP3 adds resource/type
-administration wrappers. WP4 completes the Python API with lifecycle/deletion
-wrappers. WP5 adds real PostgreSQL integration tests for all 16 Python operations.
-See the [Stage 4 execution report](TEST_EXECUTION_PHASE1_STAGE4.md) for results,
-revisions and limitations. Stage 4 acceptance is deferred until owner CLI testing.
-Stage 5 WP1–WP3 implement all 16 CLI mappings, including lifecycle/deletion.
-WP4 adds real CLI database tests; WP5 covers cumulative regression.
+Use the development instance for normal development operations. The staging utility initializes staging automatically; when preparing staging manually, apply the same initialization procedure in its own checkout. Verify the intended environment with `manage_environment.py check` before running the initializer.
 
-The cumulative inventory is 37 migrations. See the
-[Stage 3 execution report](TEST_EXECUTION_PHASE1_STAGE3.md) for the tested
-checkpoint, results and acceptance status. Use the provisioned development
-instance for manual initialization and staging for automated database tests.
-
-From the configured development checkout, with the environment verified by
-`manage_environment.py check`, run:
+From the configured checkout, run:
 
 ```bash
 .venv/bin/python scripts/init_db.py
@@ -231,10 +280,7 @@ From the configured development checkout, with the environment verified by
 This is a dry run, equivalent to `--check`. It checks PostgreSQL compatibility,
 superuser privileges, local environment identity, and all ordered migration
 steps without writing to the database. Review the target and the `PENDING`
-and `UNCHANGED` results. On a compliant Stage 3 WP4 database, the Stage 3 WP5
-dry run should report migrations 001–036 unchanged and 037 pending. On a compliant Stage 2
-database, migrations 013–037 should be pending. Apply only after verifying the
-intended target and reviewing the plan:
+and `UNCHANGED` results. Apply only after verifying the intended target and reviewing the plan:
 
 ```bash
 .venv/bin/python scripts/init_db.py --apply
@@ -247,13 +293,7 @@ and protected client password file; the target database must already exist.
 Never supply passwords on the command line. Conflicting process connection
 settings are rejected when `.env` is present.
 
-The project-independent workflow is in
-[`_migration_workflow.py`](../src/arkkan/_migration_workflow.py), with connection
-prerequisites in [`_initialization_connection.py`](../src/arkkan/_initialization_connection.py).
-[`_db_migrations.py`](../src/arkkan/_db_migrations.py) defines the ordered
-application-specific migration checks and actions using
-[`sql/migrations/`](../sql/migrations/). Add new migration steps only within the
-authorized implementation stage. No migration tracking table is used.
+For migration development, inspect the ordered SQL files in [`sql/migrations/`](../sql/migrations/) and their checks and actions in [`_db_migrations.py`](../src/arkkan/_db_migrations.py). The shared workflow is in [`_migration_workflow.py`](../src/arkkan/_migration_workflow.py); connection prerequisites are in [`_initialization_connection.py`](../src/arkkan/_initialization_connection.py). Follow the approved initialization contract in [Technical Requirements](TECHNICAL_REQ.md).
 
 `--apply` reuses compliant objects and commits each successfully verified
 step. It stops on conflicting definitions instead of replacing them. Existing
@@ -373,233 +413,110 @@ checkout:
 ```
 
 Expect a successful environment check and all installed migration steps
-`UNCHANGED` (37 after Stage 3 has been applied).
+`UNCHANGED`.
 Record the backup and restore exit status and comparison outcome. Resume
 application writes only after verification. Keep the recovery database separate:
 never point `.env`, initialization, or automated tests at it. Its copied identity
 is not independent provisioning evidence. Any eventual removal of the recovery
 copy is a separate, explicit operator action after verifying its name and target;
 this procedure does not drop any database. Retain the original backup according
-to operator needs. Full-cluster disaster recovery, retention policies and automated
-recovery remain future production-readiness work.
-
-**Validation status:** procedure documented; execution on the local Mac is pending.
+to operator needs. For production recovery requirements, consult [Technical Requirements](TECHNICAL_REQ.md).
 
 ## Automated Tests
 
-Stage 4 WP1 adds the internal execution boundary in `src/arkkan/_api.py`.
-It reads process configuration for each call, binds SQL parameters, preserves
-decoded JSON responses, commits successful operations, and rolls back rejected
-operations. Connections are closed on failures and interruptions; commit failures
-are not retried automatically because their outcome may be uncertain. Database
-diagnostics are translated into safe error envelopes. Stage 4 WP2 exports four
-read functions from `arkkan`, implemented in `src/arkkan/_read.py`. An internal
-sentinel distinguishes omitted arguments from explicit nulls. Wrappers reject
-unsupported Python types and mode-without-version calls locally; PostgreSQL
-retains value validation, authorization and retrieval policy. See the
-[Python API reference](../README.md#python-api-reference) for usage. WP3 adds five
-administration functions in `src/arkkan/_write.py`, exported from `arkkan`.
-Metadata changes use Psycopg's JSONB adapter with a copy of the caller's dictionary;
-omitted keys and explicit null values remain distinct. Python checks types;
-PostgreSQL validates keys, resource/type rules, permissions and state policies.
-WP4 adds the seven lifecycle/deletion wrappers in the same module, completing
-all 16 public operations. Text arguments remain literal; the single-version
-force option accepts booleans or SQL NULL, with null rejected by SQL. Bulk
-operations have no force option. Stage 5 CLI progress is described below.
+Follow [Test Strategy](TEST_STRATEGY.md) for the mandatory testing rules and [Test Specification](TEST_SPECIFICATION.md) for individual cases. This section describes how to run tests, not their expected or historical results.
 
-The WP1 tests in `tests/unit/test_api.py` use driver doubles. They cover cleanup,
-error translation, response validation and configuration without connecting to
-PostgreSQL. Real Python-to-PostgreSQL integration remains a Stage 4 acceptance
-requirement; these unit tests do not establish it. WP2 adds `tests/unit/test_read.py`
-for public exports, exact argument routing, response preservation and malformed
-calls. WP3 adds `tests/unit/test_write.py` for administration argument routing,
-defaults, JSONB serialization, dictionary preservation and invalid inputs. These
-suites run without PostgreSQL. WP4 adds `tests/unit/test_lifecycle.py` for the
-complete export set, lifecycle/deletion routing, strict force typing, safe type
-errors, response preservation and malformed calls. It also runs without PostgreSQL.
+### Unit tests
 
-Run unit tests in development or staging without starting PostgreSQL:
+Run from development or staging. PostgreSQL does not need to be running:
 
 ```bash
-.venv/bin/python -m pytest tests/unit
+.venv/bin/python -m pytest tests/unit -v
 ```
 
-Bootstrap runs the same unit suite, including the pinned Psycopg binary import
-check. Unit tests use temporary files and test doubles instead of real database
-connections or Docker operations.
-
-After provisioning staging, run the complete suite from the staging checkout:
+Bootstrap runs the unit suite by default. For a focused CLI regression, run:
 
 ```bash
-.venv/bin/python -m pytest -v
+.venv/bin/python -m pytest tests/unit/test_cli.py tests/unit/test_cli_write.py tests/unit/test_cli_lifecycle.py tests/unit/test_cli_profiles.py -v
 ```
 
-To run only the database integration suite:
+### Integration and end-to-end tests
 
-```bash
-.venv/bin/python -m pytest -v tests/integration
-```
-
-Database tests require the designated, verified staging environment. A shared
-safety guard checks the Docker target, database connection and stored identity
-before the tests and their database operations. Missing or unsafe configuration
-fails the tests rather than skipping them. The container persistence test
-stops and removes only the verified staging container, recreates it using
-`setup`, verifies data, roles, identity and connectivity, and removes only its
-own test fixtures. Persistent storage is never deleted. Do not run these tests
-against development or production.
-
-Application initialization integration tests reset only the known application
-objects and roles in the verified staging instance; do not use staging for
-data that must be retained. Resets preserve the independent environment
-identity and persistent storage, and reject unexpected dependencies rather
-than using cascading drops. Stage 3 tests cover the public SQL API, lifecycle
-rules, concurrency, rollback and role permissions.
-
-## Python API Integration Validation
-
-Stage 4 WP5 adds `tests/integration/test_python_api.py`. It initializes and resets
-application objects with the existing staging helpers, provisions temporary
-admin/reader passwords and a mode-0600 temporary client password file, and calls
-the public Python API using real Psycopg connections. Operator credential files
-are never changed. Each API connection is preceded by staging verification and
-checked for closure afterward. The safety hook checks runtime connection options;
-it does not replace database execution or authentication with a test double.
-
-Run the focused suite from a clean staging checkout of the committed revision:
-
-```bash
-.venv/bin/python -m pytest tests/integration/test_python_api.py -q
-```
-
-The Stage 4 regression requires `tests/unit` and all `tests/integration`.
-Stage 5 adds `tests/e2e`, described below, to cumulative regression.
-Do not run concurrent database suites or retain valuable application data in
-staging: the fixtures reset application objects and roles before and after tests.
-The Stage 4 inventory is 592 unit and 85 integration cases. For reproducible
-validation, record the selected commit and save JUnit evidence:
+Use the staging orchestration utility from development to prepare the selected committed revision, initialize the database and run the requested suites. For a repeat or focused run directly from an already prepared staging checkout, confirm the revision and clean working tree. Do not change source files or run database operations concurrently with the tests. Verify the environment before and after testing:
 
 ```bash
 .venv/bin/python scripts/manage_environment.py check
-.venv/bin/python -m pytest tests/unit tests/integration -q --junitxml=/private/tmp/arkkan-validation.xml
+.venv/bin/python -m pytest tests/integration -v --durations=10
 .venv/bin/python scripts/manage_environment.py check
 ```
 
-These commands are a validation recipe, not evidence of a new run. Consult the
-[Stage 4 execution report](TEST_EXECUTION_PHASE1_STAGE4.md) for actual commands,
-results and tested revisions. Its cumulative run encountered an unavailable host
-port during container recreation; later guarded setup and the affected tests
-passed. If this recurs, inspect the target and port owner before retrying setup;
-never bypass the staging guard or remove unrelated infrastructure.
-
-## CLI Development and Validation
-
-`src/arkkan/_cli.py` implements the console entry point declared in
-`pyproject.toml`. It uses standard-library argument parsing and calls only the
-public `arkkan` API. WP1 covers read commands, help, output and exit codes.
-WP2 adds creation and metadata updates, including clearing and strict UTF-8
-file/stdin input. WP3 completes lifecycle/deletion commands and local coverage.
-PostgreSQL retains type, state and permission enforcement.
-See the [CLI reference](../README.md#cli-reference) for installation and usage.
-After changing entry-point metadata, refresh the existing environment:
+Run the end-to-end suite separately if required:
 
 ```bash
-.venv/bin/python -m pip install --no-deps --no-build-isolation -e .
-.venv/bin/python -m pytest tests/unit/test_cli.py tests/unit/test_cli_write.py tests/unit/test_cli_lifecycle.py tests/unit/test_cli_profiles.py -q
+.venv/bin/python scripts/manage_environment.py check
+.venv/bin/python -m pytest tests/e2e -v --durations=10
+.venv/bin/python scripts/manage_environment.py check
 ```
 
-This installation command reuses the pinned dependencies installed by bootstrap.
-The CLI unit suite blocks database connections, uses public API doubles, checks
-exact content and JSON/error streams, and launches the installed executable's
-help from a temporary working directory. The WP2 suite checks all 63 nonempty
-combinations of omitted/set/empty/cleared metadata fields, preserved input bytes,
-invalid UTF-8 and sanitized read failures, plus argument rejection before stdin
-is consumed. WP3 checks all eight remaining mappings, literal state tokens,
-force defaults/scope, zero counts, errors and help. Run the full unit suite for regression.
-The CLI suites use isolated temporary home directories and configuration files.
-`test_cli_profiles.py` covers template generation, profile resolution, private atomic
-state updates, offline commands and inherited target/password isolation, including
-the actual installed CLI across subprocess invocations. Direct API tests continue
-to exercise their independent environment-based configuration.
-Local doubles do not establish role authorization or real CLI database behavior.
-WP4 adds `tests/e2e/test_cli_workflows.py`, which launches the installed executable
-from a temporary working directory. Each invocation verifies staging first,
-supplies profiles for the guarded staging target and temporary admin/reader
-credentials under an isolated home directory, injects invalid inherited target
-settings to verify isolation, and captures binary stdin/stdout to test exact UTF-8 and newline preservation.
-The additional profile workflow exercises default, active, and temporary selection
-using the real staging roles. There are no API or driver doubles inside the child
-process. Temporary password
-files are created with mode 0600, checked for preservation and removed in cleanup;
-operator credentials remain untouched. Since the audit correction, every CLI
-child starts with `PYTHONIOENCODING=ascii` to exercise deterministic UTF-8 output.
-Application objects and roles are reset
-through the shared guarded helpers before and after each case.
-
-Refresh staging's editable installation to create its executable, then run the
-focused suite from the clean staging checkout at the selected committed revision:
+For focused Python API integration validation:
 
 ```bash
-.venv/bin/python -m pip install --no-deps --no-build-isolation -e .
-.venv/bin/python -m pytest tests/e2e -q
+.venv/bin/python -m pytest tests/integration/test_python_api.py -v
 ```
 
-These cases cover creation, reads, metadata empty/null values, lifecycle and
-deletion, reader denial for all writes, missing-password failure and recovery,
-local-input rejection, and rollback after an injected database failure. They
-reset application data; do not run concurrently with another database suite or
-manual validation. Cumulative regression requires unit, integration and e2e suites.
-Track package progress and actual results in the
-[Stage 5 execution report](TEST_EXECUTION_PHASE1_STAGE5.md).
+Apply the same staging verification and isolation procedures to focused database tests. The test harness establishes and resets application objects, roles and test data independently of other tests. The stored environment identity and persistent storage are preserved. A database test run may leave staging without initialized application objects; prepare it again before manual verification. Never use staging for data that must be retained.
 
-### Stage 5 cumulative validation
+### Complete regression and evidence
 
-Stage 5 WP1–WP6 are complete and ready for owner acceptance. The final
-[Stage 5 report](TEST_EXECUTION_PHASE1_STAGE5.md) records the successful cumulative
-run at `44a10aa`. The subsequent CLI audit correction checkpoint is `acfdab6`;
-its selected regression evidence and limitations are recorded separately.
+Prefer `stage.py --suite all` from development for repeatable validation and automatic execution logging. To run all suites directly from an already prepared staging checkout, record its Git revision, verify the target, and choose a new report filename outside the repository:
 
-The corrected suite contains **176 test functions in 16 files**, expanded by
-`pytest.mark.parametrize` into **1,095 executions**: 124 unit functions yield
-1,005 executions, 47 integration functions yield 85, and five e2e functions yield
-five. Parameter combinations are individual executions, not separate function
-definitions. To list them without running database operations:
+```bash
+.venv/bin/python scripts/manage_environment.py check
+.venv/bin/python -m pytest tests/unit tests/integration tests/e2e -v --durations=10 --junitxml=/private/tmp/arkkan-validation.xml
+.venv/bin/python scripts/manage_environment.py check
+```
+
+Run each command only after the previous one succeeds. If testing fails or is interrupted, retain the output, inspect the failure and verify the staging environment before another run. Do not mistake an incomplete run for acceptance. Retain the actual revision, commands and results according to [Test Strategy](TEST_STRATEGY.md).
+
+### Test execution options and troubleshooting
+
+| pytest option | Purpose |
+|---|---|
+| `-v` | Show individual test names and results; preferred for long-running suites. |
+| `-vv` | Increase output detail when diagnosing failures. |
+| `-q` | Reduce output for routine short runs. |
+| `--durations=10` | Report the ten slowest setup, execution and teardown activities after the run. |
+| `--durations=0` | Report all recorded durations; this is not a timeout. |
+| `--setup-show` | Show fixture setup and teardown activity. |
+| `-x` | Stop after the first failure. |
+| `-k EXPRESSION` | Select tests whose names match the expression. |
+| `--collect-only` | List tests without executing test cases. |
+| `--junitxml=PATH` | Save execution results to a chosen XML file. |
+
+To inspect the test inventory without running test cases:
 
 ```bash
 .venv/bin/python -m pytest tests/unit tests/integration tests/e2e --collect-only -q
 ```
 
-For a repeat run, use a clean staging checkout at the chosen committed revision
-as described under Staging validation. Refresh its executable, verify the
-environment, run all suites, and verify the environment again:
+If a database suite appears stalled, first establish whether it is progressing. Use verbose output and duration reporting on a focused run; inspect the process and database activity if necessary. Do not bypass staging verification, remove test isolation or execute a concurrent suite to diagnose slowness. If a port conflict occurs during container recreation, identify the target and port owner before retrying setup. Never remove unrelated infrastructure.
+
+### Manual connection-profile verification
+
+After automated database suites have finished, use read-only CLI operations against the intended development and staging instances as required by [Test Strategy](TEST_STRATEGY.md). Prepare and verify both targets before use. Use the checkout-local CLI to inspect configured profiles and run the same read-only command against each intended connection target:
 
 ```bash
-.venv/bin/python -m pip install --no-deps --no-build-isolation -e .
-.venv/bin/python scripts/manage_environment.py check
-.venv/bin/python -m pytest tests/unit tests/integration tests/e2e -q --junitxml=/private/tmp/arkkan-stage5-owner-validation.xml
-.venv/bin/python scripts/manage_environment.py check
+.venv/bin/arkkan profile list
+.venv/bin/arkkan --profile PROFILE type list
 ```
 
-Run each command only after the previous one succeeds. Record the selected Git
-revision and retain the JUnit file outside the repository; choose another filename
-to preserve an earlier report. Expected inventory at `acfdab6` is
-1,095 executions; require no failures, errors or skips. The historical WP5
-checkpoint collected 1,021. This recipe is not evidence that
-the owner has run it. Tests reset application objects and roles; they do not
-leave staging initialized for manual CLI use. Use the development instance and
-[manual walkthrough](../README.md#manual-cli-validation) for owner testing.
-
-The audit regressions S5-030–035 in `tests/unit/test_cli.py` cover password
-argument confidentiality at all command levels, valid password-like literal
-identifiers, Unicode content/metadata/errors and complete JSON under non-UTF-8
-settings, and broken-pipe/closed-descriptor shutdown. Output subprocesses double
-the public API and block database connections; they test real process I/O.
-S5-025–029 separately exercise the real installed executable and PostgreSQL.
+Replace `PROFILE` with each of the intended profile names. Use read-only observations that distinguish the targets to verify that the actual operations reached the intended instances. Matching successful listings alone are not proof of cross-instance targeting. Report the verification as inconclusive if the available evidence cannot distinguish the targets. Do not change either database solely to establish this check. Use the CLI help for profile setup and syntax.
 
 ## Project Documentation
 
 - [Functional Requirements](FUNCTIONAL_REQ.md)
 - [Technical Requirements](TECHNICAL_REQ.md)
 - [Coding Conventions](CODING_CONVENTIONS.md)
-- [Testing Governance](TESTING.md)
+- [Test Strategy](TEST_STRATEGY.md)
 - [Test Specification](TEST_SPECIFICATION.md)
+- [Document Registry](DOCUMENT_REGISTRY.md)

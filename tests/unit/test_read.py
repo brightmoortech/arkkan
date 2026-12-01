@@ -133,3 +133,20 @@ def test_s4_016_malformed_call(
         else:
             function("s", **{parameter: "duplicate"})
     call.assert_not_called()
+
+
+@pytest.mark.parametrize("result", ["success", "error"])
+def test_typelist_002_python_mapping(call: MagicMock, result: str) -> None:
+    response = {"operation_name": "list_resource_types", "message_type": "response",
+                "result": result}
+    response.update({"data": []} if result == "success" else {"reason": "Unavailable."})
+    call.return_value = response
+    assert arkkan.list_resource_types() is response
+    call.assert_called_once_with("list_resource_types", ())
+
+
+@pytest.mark.parametrize("args,kwargs", [(('task',), {}), ((), {"slug": "task"})])
+def test_typelist_003_python_rejects_arguments(call: MagicMock, args: tuple, kwargs: dict) -> None:
+    with pytest.raises(TypeError):
+        arkkan.list_resource_types(*args, **kwargs)
+    call.assert_not_called()

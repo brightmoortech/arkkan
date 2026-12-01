@@ -223,8 +223,8 @@ def test_s2_058_reject_unsafe_configuration(
 
 def test_s2_059_migration_manifest_and_seed_mapping() -> None:
     migrations = _migration_list(_ROOT)
-    assert len(migrations) == 37
-    assert [migration.name[:3] for migration in migrations] == [f"{n:03}" for n in range(1, 38)]
+    assert len(migrations) == 39
+    assert [migration.name[:3] for migration in migrations] == [f"{n:03}" for n in range(1, 40)]
     folder = _ROOT / "sql" / "migrations"
     assert {f"{migration.name}.sql" for migration in migrations} == {
         path.name for path in folder.glob("*.sql")
@@ -363,7 +363,7 @@ def test_s3_008_write_function_catalog_check(
 
 @pytest.mark.parametrize('missing', [None, 'role', 'database', 'schema', 'read', 'write'])
 def test_s3_031_access_readiness(missing: str | None) -> None:
-    from arkkan._db_migrations import _access_ready
+    from arkkan._db_migrations import _ORIGINAL_PUBLIC_FUNCTIONS, _access_ready
 
     seen: set[str] = set()
 
@@ -379,5 +379,26 @@ def test_s3_031_access_readiness(missing: str | None) -> None:
         seen.add(kind)
         return SimpleNamespace(fetchone=lambda: (kind != missing,))
 
-    assert _access_ready(SimpleNamespace(execute=execute)) is (missing is None)
+    assert _access_ready(SimpleNamespace(execute=execute),
+                         functions=_ORIGINAL_PUBLIC_FUNCTIONS) is (missing is None)
     assert missing in seen if missing else seen == {'role', 'database', 'schema', 'read', 'write'}
+
+
+@pytest.mark.parametrize("missing_role", [None, "arkkan_admin", "arkkan_user"])
+def test_typelist_008_access_readiness(missing_role: str | None) -> None:
+    from arkkan._db_migrations import _TYPE_LIST_FUNCTIONS, _access_ready
+
+    checked: list[tuple[str, str]] = []
+
+    def execute(statement: str, params: tuple[Any, ...]) -> Any:
+        if "has_function_privilege" in statement:
+            assert params[1] == "arkkan_api.list_resource_types()"
+            checked.append(params)
+            return SimpleNamespace(fetchone=lambda: (params[0] != missing_role,))
+        return SimpleNamespace(fetchone=lambda: (True,))
+
+    assert _access_ready(SimpleNamespace(execute=execute),
+                         functions=_TYPE_LIST_FUNCTIONS) is (missing_role is None)
+    assert checked == [(role, "arkkan_api.list_resource_types()") for role in
+                       (("arkkan_admin",) if missing_role == "arkkan_admin" else
+                        ("arkkan_admin", "arkkan_user"))]
