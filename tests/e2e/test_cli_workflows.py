@@ -28,7 +28,7 @@ def cli(tmp_path: Path) -> Iterator[Callable[..., subprocess.CompletedProcess[by
         _run(apply=True)
         settings = _load_settings(_ROOT)
         entries = []
-        with _staging_connection(_ROOT) as connection:
+        with _staging_connection(_ROOT, settings=settings) as connection:
             for role in ("arkkan_admin", "arkkan_user"):
                 password = token_urlsafe(32)
                 connection.execute(sql.SQL("ALTER ROLE {} PASSWORD {}").format(
@@ -43,21 +43,40 @@ def cli(tmp_path: Path) -> Iterator[Callable[..., subprocess.CompletedProcess[by
         original_digest = hashlib.sha256(password_file.read_bytes()).digest()
         environment = {key: value for key, value in os.environ.items()
                        if not key.startswith("PG")}
-        environment.update({key: settings[key] for key in ("PGHOST", "PGPORT", "PGDATABASE")})
+        home = tmp_path / "cli-home"
+        configuration = home / ".config/arkkan/cli.config.toml"
+        configuration.parent.mkdir(parents=True)
+        lines = ['[general]', 'default_profile = "arkkan_admin"', ""]
+        for role in ("arkkan_admin", "arkkan_user"):
+            lines.extend([f"[profiles.{role}]",
+                          "host = " + json.dumps(settings["PGHOST"], ensure_ascii=False),
+                          "port = " + str(int(settings["PGPORT"])),
+                          "database = " + json.dumps(settings["PGDATABASE"], ensure_ascii=False),
+                          "user = " + json.dumps(role), ""])
+        expected_configuration = "\n".join(lines)
+        configuration.write_text(expected_configuration, encoding="utf-8")
+        environment["HOME"] = str(home)
         # Subprocesses use real public API/driver code; no monkeypatch enters them.
         def invoke(
             *arguments: str, role: str = "arkkan_admin", content: bytes = b"",
-            missing_password: bool = False,
+            missing_password: bool = False, use_override: bool = True,
         ) -> subprocess.CompletedProcess[bytes]:
             assert role in {"arkkan_admin", "arkkan_user"}
             child_environment = environment | {
-                "PGUSER": role,
+                # Conflicting settings must not redirect the profile.
+                "PGHOST": str(tmp_path / "missing-socket"), "PGPORT": "1",
+                "PGDATABASE": "wrong_database", "PGUSER": "wrong_user",
+                "PGSERVICE": "nonexistent-service", "PGHOSTADDR": "invalid-address",
+                "PGSERVICEFILE": str(tmp_path / "missing-service-file"),
+                "PGPASSWORD": "not-the-test-password",
                 "PGPASSFILE": str(tmp_path / "missing" if missing_password else password_file),
                 "PYTHONIOENCODING": "ascii",
             }
-            with _staging_connection(_ROOT):
+            assert configuration.read_text(encoding="utf-8") == expected_configuration
+            with _staging_connection(_ROOT, settings=settings):
                 result = subprocess.run(
-                    [str(Path(sys.executable).parent / "arkkan"), *arguments],
+                    [str(Path(sys.executable).parent / "arkkan"),
+                     *(["--profile", role] if use_override else []), *arguments],
                     cwd=tmp_path, env=child_environment, input=content,
                     capture_output=True, check=False, timeout=30,
                 )
@@ -228,3 +247,23 @@ def test_s5_029_database_failure_rolls_back(cli: Callable) -> None:
             connection.execute("DROP TRIGGER cli_test_failure ON arkkan.resource_versions")
             connection.execute("DROP FUNCTION public.cli_test_failure() RESTRICT")
     _json(cli("resource", "add", "rollback", "v", "-t", "task", "-j"), "add_resource")
+
+
+def test_prof_016_staging_selection_and_role_isolation(cli: Callable) -> None:
+    """Use real CLI subprocesses and only the independently verified staging DB."""
+    result = cli("profile", "current", use_override=False)
+    assert result.returncode == 0 and b"Profile: arkkan_admin" in result.stdout
+    assert b"Source: configured default" in result.stdout
+    assert cli("profile", "use", "arkkan_user", use_override=False).returncode == 0
+    result = cli("profile", "current", use_override=False)
+    assert result.returncode == 0 and b"Source: active selection" in result.stdout
+    assert b"Profile: arkkan_user" in result.stdout
+    reason = _json(cli("type", "add", "profile-test", "-j", use_override=False),
+                   "add_resource_type", success=False)
+    assert reason.startswith("Access denied.")
+    _json(cli("type", "add", "profile-test", "-j"), "add_resource_type")
+    result = cli("profile", "current", use_override=False)
+    assert b"Profile: arkkan_user" in result.stdout
+    assert cli("profile", "reset", use_override=False).returncode == 0
+    _json(cli("type", "delete", "profile-test", "-j", use_override=False),
+          "delete_resource_type")

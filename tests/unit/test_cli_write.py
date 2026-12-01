@@ -12,6 +12,8 @@ import pytest
 import arkkan
 from arkkan import _api, _cli
 
+pytestmark = pytest.mark.usefixtures("cli_configuration")
+
 
 @pytest.fixture(autouse=True)
 def _no_database(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -207,7 +209,7 @@ def test_s5_015_write_help(
         _cli._main([group, command, flag])
     assert error.value.code == 0
     captured = capsys.readouterr()
-    assert f"\nUsage\n\n  arkkan {group} {command}" in captured.out
+    assert f"\nUsage\n\n  arkkan [--profile PROFILE] {group} {command}" in captured.out
     assert "-j" in captured.out
     assert captured.err == ""
 

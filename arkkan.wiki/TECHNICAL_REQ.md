@@ -176,6 +176,8 @@ Follow the Command-Line Interface Conventions in `CODING_CONVENTIONS.md` for hel
 | Environment identity | `arkkan_env.environment_identity` in the target database | Environment management utility and automated test safety guard |
 | Local environment configuration | Operator-supplied `.env` for each checkout | Docker Compose, environment management utility and processes using libpq connection settings |
 | PostgreSQL provisioning password | External file identified by `POSTGRES_PASSWORD_FILE` | PostgreSQL container initialization |
+| CLI connection profiles | `~/.config/arkkan/cli.config.toml` | CLI only |
+| Active CLI profile | `~/.local/state/arkkan/cli.state.toml` | CLI only |
 | PostgreSQL connection credentials | Client password file identified by `PGPASSFILE` or the libpq default | Psycopg and PostgreSQL client tools |
 | Software, dependency manifests, configuration templates, Compose definition, migration SQL and seed definitions | Version-controlled repository | Development, provisioning and application initialization |
 | Test fixtures and test execution evidence | Version-controlled tests and project documentation (`arkkan.wiki/`); temporary test state in staging PostgreSQL or temporary filesystem directories | Automated test harness and reviewers |
@@ -207,7 +209,7 @@ Bind-mount PostgreSQL storage from an externally configured `POSTGRES_DATA_DIR` 
 
 Maintain one version-controlled, secret-free `.env.example` defining the application connection and Compose provisioning configuration contract. Each checkout has its own local `.env` and `.venv/`, excluded from Git. Load the selected local configuration into the execution environment. Environment-specific values, including database names, storage and credential paths, must not be hardcoded in source code. The production database name is determined during deployment planning.
 
-Use standard PostgreSQL/libpq settings for connections: `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSFILE` when a password file other than the libpq default is used. Initialization and CLI operation require `PGDATABASE` and `PGUSER`; initialization defaults `PGPORT` to `5432`, and CLI host and port defaults follow libpq. Provisioning uses the explicitly configured environment settings and rejects missing, invalid or conflicting values rather than silently substituting environment-specific values. Configuration must distinguish the Compose project, instance, target database, storage location and expected environment identity. The project supplies a pinned Python dependency manifest; CLI/API and setup tooling run in the corresponding project virtual environment.
+Use standard PostgreSQL/libpq settings for connections: `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSFILE` when a password file other than the libpq default is used. Initialization requires `PGDATABASE` and `PGUSER` and defaults `PGPORT` to `5432`. The CLI instead resolves connection settings from its own named profiles as specified under CLI (Phase 1). Direct Python API consumers and setup tooling retain their independent runtime configuration. Provisioning uses the explicitly configured environment settings and rejects missing, invalid or conflicting values rather than silently substituting environment-specific values. Configuration must distinguish the Compose project, instance, target database, storage location and expected environment identity. The project supplies a pinned Python dependency manifest; CLI/API and setup tooling run in the corresponding project virtual environment.
 
 ### Credential Management
 
@@ -674,7 +676,7 @@ One version per resource may be `enabled_default` at most. Promoting a new defau
 
 ### Python Interface
 
-Provide an installable Python package exposing the documented public functions. Use parameterized SQL calls, manage connections and transaction lifecycles safely, and read database credentials from runtime configuration. The Python API returns the decoded common JSON response and does not implement a second set of lifecycle rules.
+Provide an installable Python package exposing the documented public functions. Use parameterized SQL calls, manage connections and transaction lifecycles safely, and read database credentials from runtime configuration. Support connection settings resolved by the CLI without requiring the Python API to read CLI configuration or state; direct Python API consumers retain independent runtime configuration. The Python API returns the decoded common JSON response and does not implement a second set of lifecycle rules.
 
 ## CLI (Phase 1)
 
@@ -684,8 +686,141 @@ Provide one installable executable named `arkkan` for macOS and Linux. It calls 
 
 - Install the Python package in the project's virtual environment (for example, `python -m pip install -e .` from the project root). Its package entry point provides the `arkkan` command. The executable runs wherever that environment's `bin` directory is on `PATH`; do not hardcode `/usr/local/bin` or change system Python.
 - The same commands and option semantics apply on macOS and Linux. System-wide exposure through `PATH` is optional and not needed for Phase 1 acceptance.
-- Supply the libpq connection settings and client credentials defined in Data Architecture. The CLI requires `PGDATABASE` and `PGUSER`. Do not accept a password command-line flag.
-- `PGUSER=arkkan_user` permits read functions; `PGUSER=arkkan_admin` permits read and admin functions. Authorization is enforced by PostgreSQL, not a local CLI role switch. Do not make setup/superuser operations available as CLI subcommands.
+- Resolve PostgreSQL connection settings through CLI connection profiles. Use standard PostgreSQL password-file authentication as defined in Data Architecture. Do not accept a password command-line flag.
+- The PostgreSQL role `arkkan_user` permits read functions; `arkkan_admin` permits read and admin functions. Authorization is enforced by PostgreSQL, not a local CLI role switch. Do not make setup/superuser operations available as CLI subcommands.
+
+### CLI configuration and connection profiles
+
+Provide persistent named connection profiles to access different PostgreSQL instances without repeatedly setting connection variables. Keep CLI configuration and state independent of the installation directory, working directory, installed version, and direct Python API consumers.
+
+#### Files and ownership
+
+| File | Responsibility | Managed by |
+|---|---|---|
+| `~/.config/arkkan/cli.config.toml` | Connection profiles and optional default profile | User |
+| `~/.local/state/arkkan/cli.state.toml` | Persistent active profile selection | CLI |
+| `~/.pgpass` | PostgreSQL authentication credentials (standard libpq password-file mechanism) | User |
+
+Do not store passwords in either TOML file. Do not introduce per-profile credential files or a `passfile` profile parameter. Preserve standard password-file authentication, including the existing libpq `PGPASSFILE` mechanism; this is independent of profile selection.
+
+#### Configuration contract
+
+Example `cli.config.toml`:
+
+```toml
+[general]
+default_profile = "development"
+
+[profiles.development]
+host = "localhost"
+port = 5441
+database = "arkkan_dev"
+user = "arkkan_admin"
+
+[profiles.staging]
+host = "localhost"
+port = 5442
+database = "arkkan_test"
+user = "arkkan_admin"
+```
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| Profile name | String | Yes | None |
+| `host` | String | No | Native libpq local connection default (Unix-domain socket on macOS and Linux) |
+| `port` | Integer | No | `5432` |
+| `database` | String | Yes | None |
+| `user` | String | Yes | None |
+| `general.default_profile` | String | No | None |
+
+- Support multiple uniquely named, nonblank profiles. An empty profile collection is valid if no default is configured. Reject malformed TOML, unknown configuration fields, invalid types and values, and a configured default that does not reference an existing profile. Required connection strings and a supplied host must be nonblank; a supplied port must be an integer from 1 through 65535.
+- Users create, modify and delete profiles by editing `cli.config.toml`. The CLI creates the file only through `arkkan config cli init` and never modifies an existing configuration file.
+- Use standard-library TOML parsing (`tomllib`); do not introduce additional dependencies.
+
+#### CLI state
+
+Example `cli.state.toml`:
+
+```toml
+active_profile = "staging"
+```
+
+- Create the state file when a user selects an active profile. Persist the selection across invocations, terminal sessions and restarts.
+- Restrict state-file access to its owning user. Perform state changes atomically and preserve existing state on failure.
+- A missing state file or a state file without `active_profile` is valid. When present, `active_profile` must be a nonblank string. When resolving a connection using persistent state, reject malformed or unreadable state and an active profile that no longer exists. Do not silently switch databases. An explicit profile override and the recovery commands follow the rules below.
+- A temporary profile override must not modify state. Direct Python API consumers must not read or use CLI state.
+
+#### Configuration and profile commands
+
+Reserve `arkkan config` for configuration management and `arkkan config cli` for CLI-specific configuration. Use `arkkan profile` for CLI connection profile selection. Keep the existing `resource` and `type` command groups unchanged.
+
+| Command or option | Purpose |
+|---|---|
+| `arkkan config cli init` | Create the CLI configuration template. |
+| `arkkan profile list` | List configured profiles, connection settings, and default and active profile designations. |
+| `arkkan profile current` | Display the effective profile and its connection settings. |
+| `arkkan profile use PROFILE` | Persistently select a valid configured profile. |
+| `arkkan profile reset` | Clear the active selection and restore default profile resolution. |
+| `arkkan --profile PROFILE ...` | Select a profile for one resource or type operation without changing state. |
+
+- `config cli init`: create missing configuration directories, generate the documented template below, report its location, and refuse to overwrite an existing file. Do not modify state.
+- `profile list`: display one row per configured profile with its name, host, port, database, user, configured-default indicator and persistent-active indicator. Display resolved host and port defaults when omitted; identify a native local socket default as such. If there are no configured profiles, report that condition. If the stored active profile no longer exists, list the available profiles on standard output and issue a warning on standard error with guidance to use `profile use` or `profile reset`. Listing remains a successful informational operation (exit code `0`). Do not mark the configured default as active.
+- `profile current`: display the effective profile name, host, port, database, user and selection source (active selection or configured default). If no active or default profile is configured, report that no profile is selected and explain how to select one; this is a successful informational result. An invalid stored selection is an error, not an indication that the default is effective.
+- `profile use`: validate the requested profile against the configuration before atomically setting `active_profile`. A stale active profile reference must not prevent selecting a valid replacement. Report the selected profile on success.
+- `profile reset`: atomically remove only the `active_profile` entry, preserving any other supported CLI state entries and leaving configuration unchanged. If the state file or entry is absent, succeed without creating or rewriting the state file. A stale active profile reference must not prevent reset. Report the configured default that will be used, or that no profile is selected if there is no default. A subsequent operation without a selection requires an explicit or persistent profile selection.
+- `profile use` and `profile reset` must not discard malformed or unreadable state; report the problem and leave the file unchanged. A stale reference in otherwise valid state is not malformed state. Profile inspection commands must report malformed or unreadable state as an error. Successful informational and state-management results use standard output; errors use standard error and the exit codes defined under Output and errors. Do not display credentials.
+- Configuration and profile commands must not connect to PostgreSQL or modify database contents. Do not expose privileged database setup operations through these commands.
+- Provide relevant help at each command level according to `CODING_CONVENTIONS.md`. Help must work without configuration, state or database connectivity.
+
+Template generated by `arkkan config cli init`:
+
+```toml
+# arkkan CLI configuration
+# Define one or more named PostgreSQL connection profiles.
+# Edit the example to match your PostgreSQL instance before use.
+# Store passwords in the standard PostgreSQL password file.
+
+[general]
+default_profile = "example"
+
+[profiles.example]
+host = "localhost"
+port = 5432
+database = "arkkan"
+user = "arkkan_user"
+```
+
+#### Profile resolution and connection boundary
+
+Resolve operational connection settings in descending priority:
+
+1. Explicit root option `--profile PROFILE`.
+2. Active profile in `cli.state.toml`.
+3. Default profile in `cli.config.toml`.
+
+Require a valid connection profile for every resource or type operation. Validate the CLI configuration before resolving a profile. If configuration is missing, direct the user to `arkkan config cli init`.
+
+- If `--profile` is supplied, validate and use that profile without reading or validating CLI state. A stale, malformed or unreadable state file must not prevent a valid explicit override. An invalid explicit profile is an error.
+- Otherwise, read CLI state. If an active profile is set, validate and use it. An invalid active selection or malformed or unreadable state is an error; do not fall back to the configured default.
+- If no active profile is set, use the configured default when present. If no profile is selected, report how to select one.
+
+A valid override does not repair or change persistent state. Configuration and profile commands do not accept the operational `--profile` override.
+
+The selected profile is authoritative for connection settings. Treat profile values as literal connection parameters, not as connection strings or service definitions. If `host` is omitted, use the native libpq local connection default in the absence of inherited host or host-address settings. If `port` is omitted, use `5432`. Inherited settings such as `PGHOST`, `PGHOSTADDR`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGSERVICE` must not override or redirect the selected connection, including when a profile field is omitted. Do not silently merge settings from another profile or a PostgreSQL service definition. Continue standard password-file authentication (`~/.pgpass` or the file identified by `PGPASSFILE`); inherited `PGPASSWORD` must not replace password-file authentication for the CLI. Do not alter the caller's environment or direct Python API configuration. No environment-variable fallback or backward compatibility mechanism is required for CLI connection selection.
+
+Keep profile loading, validation, resolution and state management within the CLI boundary. Pass resolved connection settings to the Python API without changing public resource function contracts or making the API dependent on CLI files. PostgreSQL remains the authorization and business-rule enforcement boundary.
+
+#### Acceptance
+
+Automated tests must cover template creation and overwrite protection; file discovery, parsing and validation; multiple profiles targeting different PostgreSQL instances; list, current, use and reset; persistent and temporary selection; precedence and rejection of invalid selections; atomic state updates and failure preservation; missing, malformed and invalid files; credential confidentiality; independent direct Python API configuration; offline configuration and profile commands; macOS and Linux compatibility; and CLI help compliance. Additionally, verify:
+
+- Explicit overrides succeed with a stale, malformed or unreadable state file and leave it unchanged; invalid explicit selections fail without fallback.
+- Without an override, invalid state or a stale active reference fails without selecting the default.
+- `profile use` and `profile reset` recover from stale references, preserve unrelated supported state, reject malformed or unreadable state without modification, and handle missing state or no default as specified.
+- Profile command output, selection-source and status indicators, empty profile collections, missing selections, stale-selection diagnostics and exit codes match the command contracts without exposing credentials.
+- Omitted host and port use the specified defaults; inherited target and service settings cannot redirect an operation, including with omitted fields. Literal profile parameters cannot introduce connection-string overrides. Standard password-file authentication continues to work, without inherited password substitution or changes to direct Python API configuration.
+
+Execute applicable regression tests and complete both mandatory inspection-and-correction passes.
 
 ### Command reference
 
@@ -717,13 +852,13 @@ All positional `SLUG`, `VERSION`, `TYPE`, and `STATE` tokens are passed unchange
 - `resource update`: use `-n` and `-d` for Resource Definition metadata; use `-i` with `-v` for version information. `--clear-name`, `--clear-description`, and `--clear-info` send JSON `null` for their corresponding fields; each is mutually exclusive with its setter. `--clear-info` requires `-v`. Do not submit omitted fields. Reject commands with no updates or with `-v` but no version-information update. Do not confuse an empty argument (`-d ''`) with clearing a field (`--clear-description`).
 - `type update`: specify exactly one of `-d` or `--clear-description`. The latter passes JSON `null`; an empty `-d ''` supplies an empty string.
 - `-F` is available only on `resource state`. It does not bypass invalid state transitions or other lifecycle policies.
-- `-j` selects JSON output on **every operational command**. `-h` / `--help` prints usage without connecting to PostgreSQL.
+- `-j` selects JSON output on **every resource or type operation**. `-h` / `--help` prints usage without connecting to PostgreSQL.
 
 ### Output and errors
 
 - Default output is human-readable. `resource get` prints **only** the retrieved content to standard output, without headings or metadata; an empty content string succeeds with no content output. Other commands print a concise result including identifying fields or counts as appropriate.
 - With `-j`, write the complete common API response JSON (including `data` or `reason`) to standard output. Do not duplicate this JSON schema in CLI documentation.
-- Report human-readable errors on standard error, never mixing errors with resource content. Use exit code `0` for success, `1` for API/authorization/database failures, and `2` for command syntax or local input errors. For `-j`, write the normalized API error JSON to standard output when an API response exists, while still returning a nonzero exit code. CLI-only parsing errors may use standard error without a JSON envelope.
+- Report human-readable errors on standard error, never mixing errors with resource content. Use exit code `0` for success, `1` for API/authorization/database failures, and `2` for command syntax or local input errors, including invalid or missing CLI configuration or profile selection. For `-j`, write the normalized API error JSON to standard output when an API response exists, while still returning a nonzero exit code. CLI-only parsing errors may use standard error without a JSON envelope.
 - Reject unknown subcommands/options, missing required values, conflicting setters/clearers, and invalid argument combinations **before** making database calls. `arkkan -h`, `arkkan resource -h`, `arkkan type -h`, and each individual command's `-h` must show relevant help.
 
 **Acceptance:** Tests must cover every command-to-API mapping, option combinations and defaults, standard output versus standard error, JSON output, exit codes, help, role-based authorization, password-file use, UTF-8 content files, standard input, empty content, and metadata clearing. Run CLI integration tests against an isolated PostgreSQL database and separately test local argument handling without a database connection.

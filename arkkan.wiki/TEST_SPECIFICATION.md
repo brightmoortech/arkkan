@@ -12,9 +12,9 @@ expanded cases.
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
 | S1-001 | Phase 1 Implementation Strategy: package installs in a clean environment | `tests/unit/test_import.py::test_s1_001_package_import`: package imports. Stage 4 checks public exports separately in S4-010. Run after clean bootstrap for installation evidence. |
-| S1-002 | Initialization / Prerequisites and configuration; CLI / Installation and database access | `test_s1_002_required_settings`: valid PGDATABASE and PGUSER are accepted. |
+| S1-002 | Initialization / Prerequisites and configuration; Python Interface | `test_s1_002_required_settings`: valid PGDATABASE and PGUSER are accepted. |
 | S1-003 | Same configuration requirements; Stage 1 configuration validation | `test_s1_003_required_validation`: each required setting is rejected when missing, empty or whitespace-only; error identifies the variable. |
-| S1-004 | Initialization / Prerequisites and configuration; CLI / Installation and database access | `test_s1_004_optional_settings`: optional PGHOST, PGPORT and PGPASSFILE are preserved; omitted settings are not added (also covered by S1-002). Actual libpq default resolution is not tested at Stage 1. |
+| S1-004 | Initialization / Prerequisites and configuration; Python Interface | `test_s1_004_optional_settings`: optional PGHOST, PGPORT and PGPASSFILE are preserved; omitted settings are not added (also covered by S1-002). Actual libpq default resolution is not tested at Stage 1. |
 | S1-005 | Security; Cross-Phase Requirements | `test_s1_005_preserve_values_and_exclude_credentials`: identifiers are preserved and unrelated variables and passwords are not returned. |
 | S1-006 | Cross-Phase Requirements: externally configurable connections | `test_s1_006_process_environment`: configuration reads the process environment by default. |
 
@@ -422,7 +422,7 @@ deletion coverage; WP4 defines real CLI authorization tests below. Actual result
 | S5-004 | CLI / Output and errors | `test_s5_004_exact_content`: preserve empty, Unicode, whitespace and newline content exactly in human and JSON modes. |
 | S5-005 | CLI / human-readable metadata | `test_s5_005_metadata_output`: list, default and info show identifiers/metadata, null/empty fields and empty/populated collections without content. |
 | S5-006 | CLI / API errors and exit codes | `test_s5_006_api_error_output`: every read command returns 1 for API errors; human errors use stderr, JSON errors preserve the envelope on stdout. |
-| S5-007 | CLI / Installation and database access | `test_s5_007_missing_configuration`: missing runtime settings return the API configuration error and exit 1 before connecting. |
+| S5-007 | CLI / Installation and database access | `test_s5_007_missing_configuration`: missing CLI configuration returns exit 2 with template initialization guidance, even when inherited connection variables exist; no API call. |
 | S5-008 | CLI / installable executable | `test_s5_008_installed_entry_point`: installed executable runs help outside the checkout with libpq variables removed; exits 0 without stderr. |
 
 
@@ -516,8 +516,50 @@ resource-version arguments retain their meanings.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
-| S5-036 | CLI help at every command level; Coding Conventions / Help Layout Standard | `test_s5_036_help_layout`: verify root, both groups and all 16 operations; both help aliases produce identical output at narrow and wide terminal widths, with approved section order, indentation, spacing, lowercase product naming, complete command and option inventories, no database/API work, and successful exit. |
+| S5-036 | CLI help at every command level; Coding Conventions / Help Layout Standard | `test_s5_036_help_layout`: verify root, both operational groups and all 16 operations; both help aliases produce identical output at narrow and wide terminal widths, with approved section order, indentation, spacing, lowercase product naming, complete command and option inventories, no database/API work, and successful exit. |
 | S5-037 | Coding Conventions / Option Description Guidelines; CLI command and output contracts | `test_s5_037_help_semantics`: verify command-specific descriptions, required arguments, accepted values, defaults, retrieval fallback, metadata clearing, content input, lifecycle restrictions, destructive consequences, role prerequisites, output and exit codes for all 16 operations. |
+
+## CLI configuration and connection profiles
+
+The profile cases trace to Technical Requirements / CLI (Phase 1) / CLI
+configuration and connection profiles. `tests/unit/test_cli_profiles.py` uses
+private temporary home directories and blocks database connections except for
+controlled API/driver doubles. Simulated targets include different PostgreSQL
+instances; real database tests remain restricted to verified staging. Existing
+CLI regression cases use an isolated profile configuration rather than the
+operator's home files.
+
+| ID | Requirement / acceptance criterion | Test and expected outcome |
+|---|---|---|
+| PROF-001 | Template creation and overwrite protection | `test_prof_001_template_create_and_no_overwrite`: create the documented template, report path, private file, preserve existing config and state on repeated init. |
+| PROF-002 | Configuration validation and credential confidentiality | `test_prof_002_configuration_validation`: malformed TOML, unknown fields, passwords, passfile, duplicate profiles, invalid types, missing required values, invalid default, blank/NUL strings and out-of-range ports fail with safe diagnostics. |
+| PROF-003 | List and current output | `test_prof_003_listing_current_and_native_defaults`: verify all output fields, default and active indicators, native socket and port defaults, selection source. |
+| PROF-004 | Profile selection, state persistence, precedence | `test_prof_004_selection_precedence_and_state_persistence`: default, use, override, reset and profile-target selection; config preserved, override leaves state unchanged. |
+| PROF-005 | Invalid persistent state and explicit override | `test_prof_005_override_ignores_invalid_state`: bypass stale, malformed, invalid or unsafe state only for valid explicit overrides; no fallback or state modification. |
+| PROF-006 | Stale profile recovery | `test_prof_006_recovery_stale_reference_and_warning`: list warns successfully, current errors, invalid use preserves state, valid use/reset recover. |
+| PROF-007 | Invalid state preservation | `test_prof_007_malformed_state_never_overwritten`: profile inspection and mutations fail safely on malformed or unsupported state and preserve the original file. |
+| PROF-008 | Empty collection and no selection | `test_prof_008_no_default_or_active`: informational commands succeed, reset is a no-op without selection, resource operation fails without a profile. |
+| PROF-009 | Atomic updates and failure recovery | `test_prof_009_atomic_failure_preserves_state`: injected replacement or sync failures retain original state and clean temporary files without leaking diagnostics. |
+| PROF-010 | Literal profile names and private state | `test_prof_010_literal_profile_names_roundtrip`: preserve valid quoted and Unicode names through TOML serialization and safe display. |
+| PROF-011 | Connection isolation and direct API independence | `test_prof_011_connection_isolation_and_api_independence`: selected host/port/db/user reach public API, omitted defaults are deterministic, inherited target/service/password settings cannot override, PGPASSFILE and TLS options remain available, environment restored and direct API configuration unaffected. |
+| PROF-012 | Literal connection parameter values | `test_prof_012_literal_connection_parameters`: connection-string-like names and quotes stay literal in actual libpq connection-string parsing without opening a connection. |
+| PROF-013 | Command scope and secret protection | `test_prof_013_option_scope_and_safe_diagnostics`: reject unsupported overrides, misplaced options, missing arguments and password flags with safe local errors. |
+| PROF-014 | Help conventions and offline operation | `test_prof_014_help_offline_and_layout`: root and all new command levels show the approved help layout for both aliases and terminal widths without config, state or connectivity. |
+| PROF-015 | Persistent state across executable invocations | `test_prof_015_persistent_selection_installed_executable`: actual CLI use/current/reset from a temporary working directory, preserving configuration. |
+| PROF-016 | Real staging profile and role isolation | `tests/e2e/test_cli_workflows.py::test_prof_016_staging_selection_and_role_isolation`: default, active and temporary selection with guarded staging roles; read-only role denied write, override permits admin operation, active remains unchanged, reset restores default. |
+| PROF-017 | Valid port boundaries | `test_prof_017_valid_port_boundaries`: accept 1 and 65535. |
+| PROF-018 | Unreadable state | `test_prof_018_unreadable_state_override_and_recovery_refusal`: valid override ignores permission failure; all state-dependent commands reject it without modifying state or leaking diagnostics. |
+| PROF-019 | Unreadable or invalid configuration file | `test_prof_019_invalid_configuration_file_types`: reject directories, FIFOs, invalid UTF-8 and permission failures without blocking or exposing contents. |
+| PROF-020 | Exclusive configuration creation and failure preservation | `test_prof_020_init_symlink_and_publication_failure`: preserve existing symlinks and targets; failed publication leaves no incomplete configuration or temporary files. |
+| PROF-021 | Connection isolation on error | `test_prof_021_connection_settings_restore_on_exception`: restore original process settings even when the API call raises. |
+| PROF-022 | Output failure after state change | `test_prof_022_output_failure_reports_applied_state_change`: safe exit 2 and diagnostic when reporting a completed atomic update fails; no unsafe attempt to undo the state change. |
+
+Existing S5-025–029 end-to-end workflows use the guarded staging profiles and
+standard temporary `PGPASSFILE`. Inherited conflicting target, service and
+password settings are supplied with unusable targets so a regression cannot
+silently redirect a test to another real database. Native macOS and Linux
+installation and real staging PostgreSQL execution remain mandatory validation
+where applicable; unit tests and simulated targets alone do not establish them.
 
 ## Staging orchestration utility
 

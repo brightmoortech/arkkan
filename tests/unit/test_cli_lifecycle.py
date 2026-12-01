@@ -9,6 +9,8 @@ import pytest
 import arkkan
 from arkkan import _api, _cli
 
+pytestmark = pytest.mark.usefixtures("cli_configuration")
+
 
 @pytest.fixture(autouse=True)
 def _no_database(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -179,7 +181,7 @@ def test_s5_024_lifecycle_help(
         _cli._main([*prefix, flag])
     assert error.value.code == 0
     captured = capsys.readouterr()
-    assert f"\nUsage\n\n  arkkan {' '.join(prefix)}" in captured.out
+    assert f"\nUsage\n\n  arkkan [--profile PROFILE] {' '.join(prefix)}" in captured.out
     assert "-j" in captured.out
     assert ("-F" in captured.out) == (prefix == ["resource", "state"])
     assert captured.err == ""

@@ -40,11 +40,15 @@ Provision each PostgreSQL instance through the environment management utility
 below. Application database initialization is a separate operation, described
 under Application Database Initialization.
 
-For ordinary application connections, the configuration code uses standard
+For direct Python API connections, the configuration code uses standard
 libpq process environment variables. `PGDATABASE` and `PGUSER` are required;
 optional values follow libpq defaults when omitted. The resource API configuration helper does not
 load `.env` automatically. The provisioning configuration validator does not
-open a database connection or alter any files.
+open a database connection or alter any files. The CLI instead resolves named
+connection profiles from `~/.config/arkkan/cli.config.toml`, with selection state
+in `~/.local/state/arkkan/cli.state.toml`. See the [CLI reference](../README.md#cli-connection-profiles)
+for setup and profile selection. These files do not change provisioning or direct
+Python API configuration.
 
 ## PostgreSQL Environment Provisioning
 
@@ -501,7 +505,7 @@ After changing entry-point metadata, refresh the existing environment:
 
 ```bash
 .venv/bin/python -m pip install --no-deps --no-build-isolation -e .
-.venv/bin/python -m pytest tests/unit/test_cli.py tests/unit/test_cli_write.py tests/unit/test_cli_lifecycle.py -q
+.venv/bin/python -m pytest tests/unit/test_cli.py tests/unit/test_cli_write.py tests/unit/test_cli_lifecycle.py tests/unit/test_cli_profiles.py -q
 ```
 
 This installation command reuses the pinned dependencies installed by bootstrap.
@@ -512,12 +516,20 @@ combinations of omitted/set/empty/cleared metadata fields, preserved input bytes
 invalid UTF-8 and sanitized read failures, plus argument rejection before stdin
 is consumed. WP3 checks all eight remaining mappings, literal state tokens,
 force defaults/scope, zero counts, errors and help. Run the full unit suite for regression.
+The CLI suites use isolated temporary home directories and configuration files.
+`test_cli_profiles.py` covers template generation, profile resolution, private atomic
+state updates, offline commands and inherited target/password isolation, including
+the actual installed CLI across subprocess invocations. Direct API tests continue
+to exercise their independent environment-based configuration.
 Local doubles do not establish role authorization or real CLI database behavior.
 WP4 adds `tests/e2e/test_cli_workflows.py`, which launches the installed executable
 from a temporary working directory. Each invocation verifies staging first,
-supplies only the configured target and temporary admin/reader credentials, and
-captures binary stdin/stdout to test exact UTF-8 and newline preservation.
-There are no API or driver doubles inside the child process. Temporary password
+supplies profiles for the guarded staging target and temporary admin/reader
+credentials under an isolated home directory, injects invalid inherited target
+settings to verify isolation, and captures binary stdin/stdout to test exact UTF-8 and newline preservation.
+The additional profile workflow exercises default, active, and temporary selection
+using the real staging roles. There are no API or driver doubles inside the child
+process. Temporary password
 files are created with mode 0600, checked for preservation and removed in cleanup;
 operator credentials remain untouched. Since the audit correction, every CLI
 child starts with `PYTHONIOENCODING=ascii` to exercise deterministic UTF-8 output.

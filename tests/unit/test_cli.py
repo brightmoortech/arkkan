@@ -1,5 +1,6 @@
 """CLI boundary tests; public API doubles and no database connections."""
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,8 @@ import pytest
 
 import arkkan
 from arkkan import _api, _cli
+
+pytestmark = pytest.mark.usefixtures("cli_configuration")
 
 
 @pytest.fixture(autouse=True)
@@ -173,15 +176,20 @@ def test_s5_006_api_error_output(
 
 def test_s5_007_missing_configuration(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    cli_configuration: Path,
 ) -> None:
-    monkeypatch.delenv("PGDATABASE", raising=False)
-    monkeypatch.delenv("PGUSER", raising=False)
-    assert _cli._main(["resource", "get", "slug", "-j"]) == 1
+    cli_configuration.unlink()
+    monkeypatch.setenv("PGDATABASE", "inherited")
+    monkeypatch.setenv("PGUSER", "inherited")
+    with pytest.raises(SystemExit) as error:
+        _cli._main(["resource", "get", "slug", "-j"])
+    assert error.value.code == 2
     captured = capsys.readouterr()
-    response = json.loads(captured.out)
-    assert response["result"] == "error"
-    assert "PGDATABASE" in response["reason"]
-    assert captured.err == ""
+    assert captured.out == ""
+    assert "arkkan config init" in captured.err
+    assert str(cli_configuration) in captured.err
+    assert "usage:" not in captured.err.lower()
+    assert "-h for help" not in captured.err
 
 
 def test_s5_008_installed_entry_point(tmp_path: Path) -> None:
@@ -192,7 +200,7 @@ def test_s5_008_installed_entry_point(tmp_path: Path) -> None:
         cwd=tmp_path, env=environment, capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0
-    assert "\nUsage\n\n  arkkan resource get" in result.stdout
+    assert "\nUsage\n\n  arkkan [--profile PROFILE] resource get" in result.stdout
     assert "-m MODE" in result.stdout
     assert result.stderr == ""
 
@@ -225,7 +233,8 @@ def test_s5_030_password_diagnostics(prefix: list[str], inline: bool, tmp_path: 
     assert b"Traceback" not in result.stderr
     assert b"password options are not supported" in result.stderr
     assert b"PGPASSFILE" in result.stderr
-    assert b"usage:" in result.stderr
+    assert b"usage:" not in result.stderr.lower()
+    assert b" -h for help." in result.stderr
 
 
 @pytest.mark.parametrize("arguments", [
@@ -363,9 +372,9 @@ def test_s5_035_closed_output_descriptor(descriptor: int, tmp_path: Path) -> Non
 # The public command inventory comes from TECHNICAL_REQ's CLI command table,
 # independently of the renderer's action metadata.
 _HELP_OPTIONS = [
-    ((), {"COMMAND"}),
-    (("resource",), {"COMMAND"}),
-    (("type",), {"COMMAND"}),
+    ((), {"--profile PROFILE", "-v, --version"}),
+    (("resource",), set()),
+    (("type",), set()),
     (("resource", "get"), {"SLUG", "-j", "-v VERSION", "-m MODE"}),
     (("resource", "list"), {"-t TYPE", "-j"}),
     (("resource", "default"), {"SLUG", "-j"}),
@@ -419,16 +428,26 @@ def test_s5_036_help_layout(
     assert not output.startswith("\n\n")
     assert "Arkkan" not in output
     assert all(line == line.rstrip() and "\t" not in line for line in output.splitlines())
-    sections = output[1:-2].split("\n\n\n")
-    assert [section.splitlines()[0] for section in sections] == [
-        "Usage", "Purpose", "Options", "Prerequisites", "Failure Handling", "Exit Codes",
-    ]
-    for section in sections:
-        lines = section.splitlines()
-        assert lines[1] == ""
-        assert all(not line or line.startswith("  ") for line in lines[2:])
-        assert all(not line or set(line.strip()) != {"-"} for line in lines[2:])
-    option_lines = sections[2].splitlines()
+    assert "\n\n\n" not in output
+    headings = [line for line in output.splitlines() if line and not line.startswith(" ")]
+    expected_headings = ["Usage", "Purpose"]
+    if not prefix:
+        expected_headings.append("Commands")
+    elif len(prefix) == 1:
+        expected_headings.append("Subcommands")
+    expected_headings.append("Options")
+    if len(prefix) == 2 and prefix not in {
+        ("resource", "get"), ("resource", "list"), ("resource", "default"), ("resource", "info")
+    }:
+        expected_headings.append("Prerequisites")
+    expected_headings.append("Exit Codes")
+    assert headings == expected_headings
+    for heading in headings:
+        assert f"\n{heading}\n\n" in output
+    options = output.split("\nOptions\n\n", 1)[1]
+    for heading in ("Prerequisites", "Exit Codes"):
+        options = options.split(f"\n\n{heading}\n", 1)[0]
+    option_lines = [""] + options.splitlines()
     entries = set()
     for index, line in enumerate(option_lines):
         if line.startswith("  ") and not line.startswith("   "):
@@ -437,20 +456,49 @@ def test_s5_036_help_layout(
             assert option_lines[index + 1].strip()
             entries.add(line.strip())
     assert entries == expected_options | {"-h, --help"}
-    if "COMMAND" in expected_options:
+    if len(prefix) < 2:
         expected_commands = {
-            (): {"resource", "type"},
+            (): {"resource", "type", "config", "profile"},
             ("resource",): {
-                "get", "list", "default", "info", "add", "update",
-                "delete-version", "delete-obsolete", "cleanup", "delete",
-                "state", "state-all", "state-matching",
+                "get", "list", "default", "info", "add", "update", "delete-version",
+                "delete-obsolete", "cleanup", "delete", "state", "state-all", "state-matching",
             },
             ("type",): {"add", "update", "delete"},
         }[prefix]
-        assert {
-            line.strip() for line in option_lines
-            if line.startswith("      ") and not line.startswith("       ")
-        } == expected_commands
+        heading = "Commands" if not prefix else "Subcommands"
+        menu = output.split(f"\n{heading}\n\n", 1)[1].split("\n\n", 1)[0]
+        assert {line.split()[0] for line in menu.splitlines()
+                if line.startswith("  ") and not line.startswith("   ")} == expected_commands
+
+
+@pytest.mark.parametrize("flag", ["-v", "--version"])
+def test_cli_version_offline(
+    flag: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from importlib.metadata import version
+    monkeypatch.setattr(
+        _cli.profiles, "_paths", Mock(side_effect=AssertionError("unexpected configuration access")),
+    )
+    with pytest.raises(SystemExit) as error:
+        _cli._main([flag])
+    assert error.value.code == 0
+    captured = capsys.readouterr()
+    assert captured.out == f"arkkan {version('arkkan')}\n"
+    assert captured.err == ""
+
+
+
+def test_cli_version_missing_metadata(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from importlib.metadata import PackageNotFoundError
+    monkeypatch.setattr(_cli, "version", Mock(side_effect=PackageNotFoundError("arkkan")))
+    with pytest.raises(SystemExit) as error:
+        _cli._main(["--version"])
+    assert error.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "Reinstall arkkan" in captured.err
 
 
 @pytest.mark.parametrize("prefix,expected", [
@@ -514,10 +562,64 @@ def test_s5_037_help_semantics(
     for phrase in expected:
         assert phrase in normalized
     assert "Write the complete API response as JSON to standard output." in normalized
-    assert "0 Successful execution 1 API, authorization or database failure 2 Invalid arguments, local input or output failure" in normalized
+    assert "0 Successful execution 1 API, authorization or database failure 2 Invalid arguments, configuration or local failure" in normalized
     if prefix in (("resource", "get"), ("resource", "list"), ("resource", "default"), ("resource", "info")):
-        assert "Use arkkan_user or arkkan_admin." in normalized
+        assert "Prerequisites" not in normalized
         assert "committed database changes" not in normalized
     else:
-        assert "Use arkkan_admin for administrative operations." in normalized
-        assert "An output failure does not undo committed database changes." in normalized
+        assert "Administrative access to the selected database is required." in normalized
+        assert "committed database changes" not in normalized
+
+
+@pytest.mark.parametrize("prefix", [
+    *(prefix for prefix, _ in _HELP_OPTIONS),
+    ("config",), ("config", "init"),
+    ("profile",), ("profile", "list"), ("profile", "current"),
+    ("profile", "use"), ("profile", "reset"),
+])
+def test_help_prerequisites_and_removed_sections(prefix: tuple[str, ...]) -> None:
+    parser = _cli._parser([])
+    for name in prefix:
+        subparsers = next(action for action in parser._actions
+                          if isinstance(action, argparse._SubParsersAction))
+        parser = subparsers.choices[name]
+    output = parser.format_help()
+    assert "Failure Handling" not in output
+    assert "Error Handling" not in output
+    assert "Do not supply passwords as command-line options" not in output
+    assert "committed database changes" not in output
+    assert "PGPASSFILE" not in output
+    assert "In the connection profile, set user to" not in output
+    if not prefix:
+        assert "Usage\n\n  arkkan [--profile PROFILE] {resource,type} SUBCOMMAND [ARGS]\n" in output
+        assert "  arkkan {config,profile} SUBCOMMAND [ARGS]\n" in output
+        assert "Prerequisites" not in output
+    elif prefix[0] in ("resource", "type"):
+        assert "  arkkan [--profile PROFILE] " + " ".join(prefix) in output
+        assert "~/.config/arkkan/cli.config.toml" not in output
+    else:
+        assert "Prerequisites" not in output
+        assert "  arkkan " + " ".join(prefix) in output
+
+
+@pytest.mark.parametrize("arguments,help_command", [
+    ([], "arkkan"), (["config"], "arkkan config"),
+    (["resource", "unknown"], "arkkan resource"),
+    (["resource", "get"], "arkkan resource get"),
+    (["resource", "get", "slug", "--bad"], "arkkan resource get"),
+    (["resource", "get", "slug", "-m", "strict"], "arkkan resource get"),
+    (["profile", "use"], "arkkan profile use"),
+    (["--profile", "p", "config", "init"], "arkkan config init"),
+])
+def test_concise_syntax_errors(
+    arguments: list[str], help_command: str, capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as error:
+        _cli._main(arguments)
+    assert error.value.code == 2
+    result = capsys.readouterr()
+    assert not result.out
+    assert result.err.startswith("arkkan: error: ")
+    assert result.err.splitlines()[-1] == f"Use {help_command} -h for help."
+    assert len(result.err.splitlines()) == 2
+    assert "usage:" not in result.err.lower()
