@@ -10,12 +10,11 @@
 
 **Exclusions:** Test strategy, testing governance, actual execution results, defect reports, implementation history and development procedures.
 
-Test governance is defined in `TEST_STRATEGY.md`. Test cases map to the applicable
-sections of `TECHNICAL_REQ.md`. This specification covers only the authorized
-implementation scope and expands with subsequent stages. Each test identifier
-denotes an executable test function. Parameterized functions exercise multiple
-cases under the same identifier; test collection and execution report the
-expanded cases.
+## Mandatory Rules
+
+Map each automated test to an approved requirement or acceptance criterion and maintain a unique identifier for it. Specify independently derived expected behavior; do not infer correctness from the implementation under test. Follow `TEST_STRATEGY.md` for test design, isolation, safety and execution. Keep execution outcomes and historical inventories in the applicable test execution report.
+
+This specification covers the authorized implementation scope. Automated test identifiers denote executable test functions; parameterized functions exercise multiple cases under one identifier. Manual verification cases are explicitly identified and are not counted as pytest functions. Map cases to the applicable sections of `FUNCTIONAL_REQ.md` and `TECHNICAL_REQ.md`.
 
 ## Phase 1, Stage 1: Project Foundation
 
@@ -225,9 +224,7 @@ name, response fields and operation-specific data or error behavior.
 
 ### Work Package 2: Resource and type writes
 
-Migrations 017–021 add the five specified write operations. The cumulative
-initialization inventory at WP2 is 21 migrations. That checkpoint keeps function
-and schema access restricted to the deployment owner; WP5 adds runtime grants.
+For the access-before-grants case, initialize through `021_update_resource`, keeping function and schema access restricted to the deployment owner until the relevant runtime grants are installed.
 Tests use temporary grants inside rolled-back transactions to verify definer
 execution without giving runtime roles table or internal-helper access.
 
@@ -266,8 +263,7 @@ Migrations 022–027 implement four read operations, including three explicit
 `get_resource_content` signatures. Omitted version selects the default;
 explicit null/blank version is rejected. All read functions use a single
 statement snapshot and return content only through `get_resource_content`.
-The following integration tests use the staging guard. The cumulative migration
-inventory at WP3 is 27.
+The following integration tests use the staging guard.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
@@ -280,7 +276,7 @@ inventory at WP3 is 27.
 Migrations 028–036 add private transition/bulk-state helpers and the seven
 lifecycle operations. Resource mutations lock the parent definition; cleanup
 locks parents in UUID order. Bulk selection membership is captured before
-changing defaults. The cumulative inventory at WP4 is 36 migrations.
+changing defaults.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
@@ -309,11 +305,7 @@ both private state helpers.
 
 ## Phase 1, Stage 4: Python API
 
-The 35 identifiers below cover 320 Stage 4 unit cases and six integration cases.
-Together with earlier stages, the cumulative inventory is 592 unit and 85
-integration cases. Actual results, tested revisions and limitations are in the
-[Stage 4 execution report](TEST_EXECUTION_PHASE1_STAGE4.md); definitions here do
-not themselves establish a pass.
+Actual results, tested revisions and historical inventories are in the [Stage 4 execution report](TEST_EXECUTION_PHASE1_STAGE4.md).
 
 ### Work Package 1: Execution foundation
 
@@ -415,10 +407,7 @@ affected-test rerun separately. Owner acceptance is a separate decision.
 
 `tests/unit/test_cli.py` covers local parsing and presentation using public API
 doubles. Database connections are blocked. The installed executable is exercised
-from a temporary directory for help only. These 66 cases bring the unit inventory
-to 658 at WP1; they do not establish real PostgreSQL CLI behavior. WP2 adds
-creation/update, UTF-8 input and clearing cases below. WP3 adds lifecycle and
-deletion coverage; WP4 defines real CLI authorization tests below. Actual results are in the
+from a temporary directory for help. These local tests do not establish real PostgreSQL CLI behavior. Creation, lifecycle and authorization cases appear below. Actual results are in the
 [Stage 5 execution report](TEST_EXECUTION_PHASE1_STAGE5.md).
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
@@ -429,14 +418,13 @@ deletion coverage; WP4 defines real CLI authorization tests below. Actual result
 | S5-004 | CLI / Output and errors | `test_s5_004_exact_content`: preserve empty, Unicode, whitespace and newline content exactly in human and JSON modes. |
 | S5-005 | CLI / human-readable metadata | `test_s5_005_metadata_output`: list, default and info show identifiers/metadata, null/empty fields and empty/populated collections without content. |
 | S5-006 | CLI / API errors and exit codes | `test_s5_006_api_error_output`: every read command returns 1 for API errors; human errors use stderr, JSON errors preserve the envelope on stdout. |
-| S5-007 | CLI / Installation and database access | `test_s5_007_missing_configuration`: missing CLI configuration returns exit 2 with template initialization guidance, even when inherited connection variables exist; no API call. |
+| S5-007 | CLI / Installation and database access | `test_s5_007_missing_configuration`: missing CLI configuration returns exit 2 with its path and `arkkan config init` guidance, even when inherited connection variables exist or JSON mode is selected; no usage or syntax-help output and no API call. |
 | S5-008 | CLI / installable executable | `test_s5_008_installed_entry_point`: installed executable runs help outside the checkout with libpq variables removed; exits 0 without stderr. |
 
 
 ### Work Package 2: Creation and metadata updates
 
-`tests/unit/test_cli_write.py` adds 145 cases with public API doubles and blocked
-database connections. The cumulative unit inventory at WP2 is 803 (211 CLI cases).
+`tests/unit/test_cli_write.py` uses public API doubles and blocked database connections.
 Temporary files and binary-backed stdin verify input preservation; these are
 local boundary tests, not PostgreSQL write or authorization evidence.
 
@@ -456,11 +444,7 @@ local boundary tests, not PostgreSQL write or authorization evidence.
 
 ### Work Package 3: Lifecycle and deletion commands
 
-`tests/unit/test_cli_lifecycle.py` adds 128 cases with public API doubles and
-blocked database connections. The cumulative inventory at WP3 is 931 unit cases,
-including 339 CLI cases. All 16 command mappings now have local coverage;
-actual lifecycle policy, persistence and authorization through the executable
-are covered by WP4, not evidence established by these doubles.
+`tests/unit/test_cli_lifecycle.py` uses public API doubles and blocked database connections. Actual lifecycle policy, persistence and authorization through the executable are covered by WP4, not by these doubles.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
@@ -480,8 +464,7 @@ and output, explicit staging settings and temporary password files. The shared
 staging guard runs before setup, each invocation and database inspection/cleanup.
 The fixture resets known application objects and roles and removes its temporary
 credential file; it does not modify operator credentials. No API/driver doubles
-are used. The WP4 inventory is 931 unit, 85 integration and five e2e cases; WP5
-performs cumulative regression. Consult the execution report for actual outcomes.
+are used. Consult the execution report for cumulative regression outcomes.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
@@ -492,14 +475,9 @@ performs cumulative regression. Consult the execution report for actual outcomes
 | S5-029 | CLI / database failure and transactional integrity | `test_s5_029_database_failure_rolls_back`: injected version insertion failure rolls back resource creation, sanitizes diagnostics and recovers after guarded removal of the test trigger/function. |
 
 
-### Independent audit corrections: CLI-001 and CLI-002
+### CLI credential confidentiality and output handling
 
-The 2026-11-29 correction adds 74 unit executions in six functions, S5-030–035,
-bringing the inventory to 1,005 unit, 85 integration and five e2e executions
-(176 functions). Historical package counts above remain unchanged. Every e2e
-CLI invocation now starts with `PYTHONIOENCODING=ascii`; S5-025 verifies actual
-Unicode content/JSON, and S5-028 also rejects both password argument forms
-without disclosure or data changes. No database safety guard is changed.
+Every e2e CLI invocation starts with `PYTHONIOENCODING=ascii`; S5-025 verifies actual Unicode content/JSON, and S5-028 also rejects both password argument forms without disclosure or data changes.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
@@ -510,21 +488,24 @@ without disclosure or data changes. No database safety guard is changed.
 | S5-034 | CLI / predictable local diagnostics; Coding Conventions / safe errors | `test_s5_034_closed_output_pipe`: small buffered and large output plus help to a closed pipe exit 2 without traceback, shutdown diagnostics or content disclosure; warn that writes may already have committed. |
 | S5-035 | CLI / predictable local diagnostics; Coding Conventions / safe errors | `test_s5_035_closed_output_descriptor`: closed stdout or stderr descriptors exit 2 without traceback, sensitive diagnostics or interpreter-flush exit 120; report safely when stderr is available. |
 
-These are requirement mappings, not new requirements. The execution report
-retains the independent audit's REQ/CAP checklist, scoring and limitations.
+The execution report retains the independent audit evidence and limitations.
 
 ### CLI help conventions
 
 The following CLI help regression cases in `tests/unit/test_cli.py` validate
 `CODING_CONVENTIONS.md`, Section 11, against the existing operational command
 contract in `TECHNICAL_REQ.md`, CLI (Phase 1). They do not require PostgreSQL.
-The help layout change does not introduce a program-version option; existing
-resource-version arguments retain their meanings.
+Root `-v` and `--version` display the installed program version. The resource-level `-v` continues to identify a resource version.
 
 | ID | Requirement / acceptance criterion | Test and expected outcome |
 |---|---|---|
 | S5-036 | CLI help at every command level; Coding Conventions / Help Layout Standard | `test_s5_036_help_layout`: verify root, both operational groups and all 17 operations; both help aliases produce identical output at narrow and wide terminal widths, with approved section order, indentation, spacing, lowercase product naming, complete command and option inventories, no database/API work, and successful exit. |
 | S5-037 | Coding Conventions / Option Description Guidelines; CLI command and output contracts | `test_s5_037_help_semantics`: verify command-specific descriptions, required arguments, accepted values, defaults, retrieval fallback, metadata clearing, content input, lifecycle restrictions, destructive consequences, role prerequisites, output and exit codes for all 17 operations. |
+
+| S5-038 | CLI / offline program version | `test_cli_version_offline` in `tests/unit/test_cli.py`: both root version aliases return the installed package version on stdout, exit 0, no stderr and no profile-path access. |
+| S5-039 | CLI / version metadata failure | `test_cli_version_missing_metadata` in `tests/unit/test_cli.py`: missing package metadata returns exit 2, no stdout and corrective reinstall guidance on stderr. |
+| S5-040 | CLI / help structure and prerequisites | `test_help_prerequisites_and_removed_sections` in `tests/unit/test_cli.py`: validate operational and configuration usage forms, absence of obsolete failure/error sections and irrelevant credential guidance, and absence of prerequisites on root and local configuration/profile help. |
+| S5-041 | CLI / concise syntax diagnostics | `test_concise_syntax_errors` in `tests/unit/test_cli.py`: missing/invalid commands, arguments and misplaced overrides exit 2, with empty stdout and exactly two stderr lines: concise error and relevant help command; no automatic usage. |
 
 ## CLI configuration and connection profiles
 
@@ -564,9 +545,13 @@ operator's home files.
 Existing S5-025–029 end-to-end workflows use the guarded staging profiles and
 standard temporary `PGPASSFILE`. Inherited conflicting target, service and
 password settings are supplied with unusable targets so a regression cannot
-silently redirect a test to another real database. Native macOS and Linux
-installation and real staging PostgreSQL execution remain mandatory validation
-where applicable; unit tests and simulated targets alone do not establish them.
+silently redirect a test to another real database. Native macOS installation and real staging PostgreSQL execution are required for Phase 1. Linux execution validation belongs to Phase 2. Unit tests and simulated targets alone do not establish real cross-instance targeting.
+
+### Manual cross-instance verification (Phase 1)
+
+| ID | Requirement / acceptance criterion | Test and expected outcome |
+|---|---|---|
+| MAN-PROF-001 | CLI configuration and connection profiles; actual instance targeting | Verify the configured development and staging targets and current active profile. Run `arkkan --profile dev_admin type list` and `arkkan --profile stage_admin type list` (substitute the configured profile names if different). Compare distinguishable results. If both databases have identical data, obtain explicit authorization before creating an unused temporary custom type in verified staging only; repeat both reads and verify the marker is present only in staging. Confirm `arkkan profile current` retains the original active profile. Delete the staging marker and verify cleanup. Never create a marker in development or production. Record actual results in the Stage 5 execution report. |
 
 ## Resource type discovery
 

@@ -16,7 +16,7 @@
 - Validated implementation checkpoint: `83ffc53c6fe1fcad8b06c982086b47865a823e86` (`main`; staging detached at this revision).
 - Validation environment: macOS, Python 3.12.10, pytest 9.1.1; PostgreSQL image `postgres:18.7-bookworm`; Psycopg binary 3.3.9 (pinned configuration).
 - Evidence: project-owner terminal output and explicit aggregate test confirmations; source and tracked Git baseline inspected during closeout. Not independently executed on the reviewer's machine.
-- Governing documents: `TECHNICAL_REQ.md`, `FUNCTIONAL_REQ.md`, `TESTING.md`, `TEST_SPECIFICATION.md`.
+- Governing documents: `TECHNICAL_REQ.md`, `FUNCTIONAL_REQ.md`, `TEST_STRATEGY.md`, `TEST_SPECIFICATION.md`.
 - Status: automated validation and the same-cluster backup/restore drill passed as reported; post-drill environment checks, documentation checkpoint and formal owner acceptance pending.
 - Roadmap context: `TECHNICAL_REQ.md`, Development & Deployment / Roadmap and Phase 1 Implementation Strategy.
 
@@ -196,3 +196,7 @@ verify the documentation checkpoint before requesting formal owner acceptance.
 No Stage 3 authorization or Stage 2 acceptance is inferred from this report.
 If any tested implementation, tests or configuration change, rerun affected
 and applicable regression tests before acceptance.
+
+## 7. Historical acceptance reference
+
+The README retained in the staging archive records owner acceptance of Stage 2 on 2026-11-24. This is a historical documentation reference, not independent evidence that the previously pending post-drill checks were executed. The earlier limitations above remain part of the execution record.

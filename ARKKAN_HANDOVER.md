@@ -1,4 +1,4 @@
-# Arkkan development handover
+# arkkan Development Handover
 
 ## Document Scope
 
@@ -10,443 +10,107 @@
 
 **Exclusions:** New requirements, governance rules, duplicated specifications and implementation authorization.
 
-**Date:** 2026-11-29
+**Date:** 2026-12-01
 
-**Resume point:** Stage 5 WP1–WP6 complete; independent CLI audit corrections under validation.
-Stage 4 acceptance is deferred until owner CLI testing.
+**Resume point:** Phase 1 complete and accepted by the owner on 2026-12-01. Stages 4–6 are closed using the existing validation evidence; no duplicate Stage 6 execution was required. Consolidated documentation and closure records are prepared; installation and final Git checkpoint remain unverified. Next planned work package: TEST-03 before Phase 2, subject to implementation authorization.
 
-**Audience:** A new development chat continuing the existing project.
+## 1. Project status
 
-This is a continuation snapshot, not a requirements source or authorization to
-begin another stage. It supersedes the restart instructions in
-`/Users/haitham/Downloads/ARKKAN_STAGE3_HANDOVER.md`, which described the older
-WP1 checkpoint. Do not repeat completed Stage 3 packages.
+arkkan is a versioned prompt-resource repository with PostgreSQL-enforced resource policies, a Python API and a CLI. The functional and technical requirements are authoritative; the handover is a navigation and continuation record, not a substitute for them.
 
-## 1. Current state and completed plan
-
-Stages 1 and 2 were accepted; Stage 2 acceptance was recorded on 2026-11-24.
-All six Stage 3 work packages are implemented, reviewed and validated.
-**The owner explicitly accepted Stage 3 on 2026-11-25:** “I approve stage 3.”
-They chose to wait for the CLI before further manual testing and requested that
-this decision be recorded, committed and pushed. No owner-run test results have
-been supplied; acceptance does not add new test-execution evidence.
-
-| Stage 3 package | Completed scope | Commit |
+| Phase 1 stage | Current disposition | Evidence |
 |---|---|---|
-| WP1 | Shared response envelope and identifier/state/mode validation | `6463600` |
-| WP2 | `add_resource_type`, `update_resource_type`, `delete_resource_type`, `add_resource`, `update_resource` | `3b61995` |
-| WP3 | Content retrieval (three signatures), type listing, default lookup and resource metadata | `4ce0564` |
-| WP4 | Single/bulk/global version deletion, explicit resource deletion and three lifecycle operations | `40aab53` |
-| WP5 | Final runtime grants, initialization catalog checks and access reconciliation | `da6d921` |
-| WP6 | Full regression, source inspections, two document audits and final execution report | `f092375` |
+| 1 — Project Foundation | Accepted | [Stage 1 execution report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE1.md) |
+| 2 — Database Foundation | Accepted on 2026-11-24, as recorded in historical documentation; recovery drill limitations remain | [Stage 2 execution report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE2.md) |
+| 3 — PostgreSQL API | Explicitly accepted on 2026-11-25 | [Stage 3 execution report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE3.md) |
+| 4 — Python API | Accepted on 2026-12-01 following CLI validation and cumulative regression | [Stage 4 execution report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE4.md) |
+| 5 — CLI | Accepted on 2026-12-01; final regression and manual cross-instance verification passed | [Stage 5 execution report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE5.md) |
+| 6 — End-to-End Validation | Accepted on 2026-12-01; existing fresh initialization, successful and failed workflows, regression and documentation evidence reused | [Stage 5 execution report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE5.md), Section 12 |
 
-The result is 16 specified operations exposed through 18 public SQL signatures
-and 37 ordered migrations. No Stage 3 implementation work is known to remain.
-Python resource wrappers, CLI and end-to-end application workflows belong to
-Stages 4, 5 and 6 respectively; they are not missing Stage 3 deliverables.
+**Phase 1 is complete and accepted.** The owner explicitly approved closure after agreeing that the previously executed end-to-end and initialization tests satisfy Stage 6. Linux runtime validation is assigned to Phase 2. No production release exists. The final documentation checkpoint and two non-blocking relocation checks remain administrative follow-up, not unfinished Phase 1 functional validation.
 
-The owner subsequently authorized Stage 4, with **one work package at a time
-to manage credits**. WP1 implements the private Python execution boundary in
-`src/arkkan/_api.py`: parameterized SQL, per-call runtime configuration,
-transaction/connection cleanup, decoded response validation and safe error
-translation. WP2 adds four public read wrappers; WP3 adds five resource/type
-administration wrappers; WP4 completes all 16 operations with lifecycle/deletion
-wrappers. WP5 integration/regression and WP6 documentation closeout are complete.
-Stage 4 is ready for owner acceptance. The owner subsequently deferred that
-acceptance until CLI-based manual testing and explicitly authorized Stage 5.
-No dependencies have been added.
+## 2. Latest implementation and validation
 
-### Stage 4 work packages and progress
+The tested implementation baseline is `8bfe00e2c21e3762759d8bf5103a0da83f4b8fb3`, supplied by the owner in development and selected for detached staging deployment. The staging commit hash was not separately printed after checkout; verify it before relying on the revision for subsequent work. The owner supplied the execution output; the reviewing assistant did not run PostgreSQL tests on the owner's machine.
 
-This is the agreed execution plan for the Python API stage. Complete and commit
-one package, then stop for the owner's next instruction. Package completion
-does not constitute Stage 4 acceptance.
-
-| Package | Planned deliverable | Current status | Evidence / remaining validation |
-|---|---|---|---|
-| WP1 — API foundation | Shared parameterized SQL execution, runtime configuration, transaction/connection handling, decoded JSON responses and safe errors | Complete for WP1 scope | Commit `adfa9d5`; 311 unit tests passed, including 39 new cases; two source audits completed. Database validation is recorded under WP5 below. |
-| WP2 — Read operations | Content retrieval in all three call forms, type-based listing, default-version lookup and resource information; public exports and focused tests | Complete for WP2 scope | Commit `dcda13f`; 391 unit tests passed, including 80 new WP2 cases; two source audits completed. Database validation is recorded under WP5 below. |
-| WP3 — Resource administration | Resource-type creation/update/deletion and resource creation/update; preserve omitted versus null values; focused tests | Complete for WP3 scope | 471 unit tests passed, including 80 new WP3 cases; two source audits completed. Commit `7319986`. Database validation is recorded under WP5 below. |
-| WP4 — Lifecycle operations | Single/bulk/guarded state changes, version/resource deletion and cleanup; complete all 16 public operations with focused tests | Complete for WP4 scope | 592 unit tests passed, including 121 new WP4 cases; two source audits completed. Commit `d9c48dd`. Database validation is recorded under WP5 below. |
-| WP5 — Integration and regression | PostgreSQL tests for every Python operation using reader/admin roles; permissions, response contracts, rollback and connection failures; cumulative prior-stage regression | Complete for WP5 scope | All 677 distinct cases passed across cumulative execution and targeted retest; see results and revision limits below. Test checkpoint `7e7d5be`. |
-| WP6 — Documentation and handover | Final usage/development guidance, test traceability, Stage 4 execution report, registry and handover; final audits and acceptance checkpoint | Complete for WP6 scope | Final report created and registered; usage, development guidance, traceability and handover audited. Owner acceptance remains pending. |
-
-**Progress:** 6 of 6 packages complete; owner acceptance pending. This is a package count,
-not an estimate of effort completed. The owner requested a push before WP6;
-all checkpoints through WP6 documentation commit `b5257ca` were pushed to
-`origin/main`.
-
-The durable [Stage 4 execution report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE4.md)
-consolidates execution, findings, traceability and limitations. WP6 changes no
-application code, tests, SQL, dependencies or configuration. It adds no database
-test run and makes no claim of owner acceptance.
-
-WP5 validation evidence on 2026-11-25:
-
-- Test checkpoint `79105de` introduced S4-030–035. Its first focused run produced
-  six setup errors because `Path.open` does not accept `opener`; no API case passed.
-- Correction checkpoint `b663ad8` uses builtin `open` with mode-0600 creation and
-  verifies staging immediately before the real API connection, preventing the
-  guard from translating the connection failure under test.
-- Focused staging command: `.venv/bin/python -m pytest tests/integration/test_python_api.py -q --junitxml=/private/tmp/arkkan-wp5-b663ad8-focused.xml`.
-  Result: **6 passed in 354.24 seconds**, no failures/errors/skips.
-- Cumulative staging command at `b663ad8`: `.venv/bin/python -m pytest tests/unit tests/integration -q --junitxml=/private/tmp/arkkan-stage4-b663ad8.xml`.
-  Result: **670 passed, 1 failed, 6 setup errors in 1587.20 seconds**, no skips.
-  S2-030 removed the staging container, but immediate setup reported port 5442
-  unavailable. The six Python API cases then correctly failed their safety guards.
-  A later guarded setup succeeded. The surviving persistence marker and non-login
-  role were verified and removed with restrictive cleanup; storage and identity
-  were preserved. No unrelated container or port configuration was changed.
-- Audit correction `7e7d5be` makes rollback-test helper creation and cleanup atomic.
-  Development unit rerun: **592 passed in 1.11 seconds**.
-- Supplemental staging command at `7e7d5be`: `.venv/bin/python -m pytest tests/unit tests/integration/test_environment_management.py tests/integration/test_python_api.py -q --junitxml=/private/tmp/arkkan-wp5-7e7d5be-retest.xml`.
-  Result: **605 passed in 465.16 seconds**, no failures/errors/skips: 592 unit,
-  7 environment-management and 6 Python API tests. S2-030 and every previously
-  blocked API case passed; the rollback-test correction passed at this revision.
-- Combined JUnit case matching confirms **677 distinct cases have passed**:
-  592 unit and 85 integration, covering S1-001–006, S2-001–068, S3-001–032 and
-  S4-001–035. This is evidence across two runs, not a single clean full-suite run
-  at `7e7d5be`. Unaffected tests retain their successful evidence from `b663ad8`.
-- Post-retest `.venv/bin/python scripts/manage_environment.py check` passed in
-  staging. The staging checkout is clean; application fixtures were cleaned up.
-- Tests use real admin/reader authentication with temporary credentials, validate
-  all 16 operations, enforce reader denial, check invalid-input preservation,
-  injected rollback and connection failure/recovery, and assert connection closure.
-- No application, SQL, dependency or configuration changes were required. The
-  port conflict was transient in observation; its underlying cause is not established.
-  The conflict did not recur during the environment-management retest. If it
-  recurs, investigate the port owner/release timing before changing provisioning.
-- Supplementary JUnit SHA-256 checksums (temporary files may be cleaned up):
-  focused `b663ad8`: `cf2bfd2bb018146f2f66dbfdfc5813530fbd232047e672ada1ad606cd0f18231`;
-  cumulative `b663ad8`: `908458f92831bc87c6d0e2d45750428824f7a69d205e386f1b4f7e1ac062ba01`;
-  retest `7e7d5be`: `b72d16dd97595865f39e114a206b057719e84868dbc172df756bf077e037b4c6`.
-
-WP5 source audits checked real authentication, all operation contracts, failure
-translation, rollback, fixture isolation and cleanup, then maintainability and
-reuse of existing guarded helpers. Corrections addressed protected password-file
-creation, exception isolation and atomic helper setup/cleanup. All affected cases
-passed afterward; no unresolved application defect was found. README, DEVELOPMENT,
-TEST_SPECIFICATION and this handover completed content/compliance and quality
-audits before the documentation checkpoint. The final Stage 4 report now consolidates this evidence.
-
-WP4 verification on 2026-11-25: `.venv/bin/python -m pytest tests/unit -q`
-passed **592 tests**, including 121 new cases covering S4-024–029. All 16 public
-operations are exported. Lifecycle/deletion wrappers reuse the execution boundary
-and retain SQL ownership of transitions, default policy and deletion eligibility.
-No database tests were run for WP4.
-
-WP4 source audits checked contracts, defaults, boolean/null handling, response
-preservation, SQL policy ownership and regressions, then maintainability and test
-coverage. Review added boolean rejection coverage in text positions and restored
-alphabetical public exports. Both passes completed with no unresolved finding.
-
-WP3 verification on 2026-11-25: `.venv/bin/python -m pytest tests/unit -q`
-passed **471 tests**, including 80 new cases covering S4-017–023. Nine public
-operations were exported at that checkpoint. `src/arkkan/_write.py` binds text
-arguments and uses Psycopg JSONB adaptation for metadata changes, preserving omitted keys, nulls,
-empty strings and the caller's dictionary. SQL retains key, target, permission,
-immutability and state validation. No database tests were run for WP3.
-
-WP3 source reviews checked contract/default coverage, argument types, JSONB
-serialization, safe errors, policy ownership, public exports and regression risk.
-Review isolated mutable test inputs so parameterized cases cannot affect one
-another; direct JSONB objects are rejected in text argument positions. Both
-source audits are complete with no unresolved WP3 finding.
-
-WP2 verification on 2026-11-25: `.venv/bin/python -m pytest tests/unit -q`
-passed **391 tests**, including 80 new cases covering S4-010–016. The wrappers in
-`src/arkkan/_read.py` are exported from `arkkan`; they use the WP1 boundary and
-preserve omitted versus explicit-null arguments. Mode without version and
-unsupported Python types return safe errors before connecting. Malformed Python
-call signatures raise `TypeError`. PostgreSQL retains value validation and
-selection policy. No database tests were run for WP2.
-
-WP2 source reviews checked (1) all read contracts, argument routing, null handling,
-response preservation and scope, and (2) typing, public exports, dependency
-reuse and regression risk. Review clarified the documented `TypeError` behavior
-and added keyword-call coverage. No unresolved WP2 source finding remains.
-
-WP1 verification on 2026-11-25: `.venv/bin/python -m pytest tests/unit -q`
-passed **311 tests**, including 39 new cases covering S4-001–009. No database
-tests were run for WP1; its database validation is recorded under WP5 above.
-The package's source and documentation are committed together; locate its
-checkpoint with `git log -1 -- src/arkkan/_api.py`. No Stage 4 acceptance is claimed.
-
-WP1 review findings: correctness review removed a redundant rollback attempt
-after rollback failure and added coverage for that path, including combined
-commit/rollback failure. Quality review clarified test typing and formatting.
-Both passes checked cleanup, parameter binding, safe diagnostics and the absence
-of duplicated lifecycle rules. No unresolved WP1 source finding remains.
-
-### Stage 5 work packages and progress
-
-The owner authorized Stage 5 after explicitly deferring Stage 4 acceptance until
-CLI-based manual testing. Continue one package per turn, test and commit it,
-then stop. This sequencing decision does not imply acceptance of either stage.
-
-| Package | Deliverable | Status |
-|---|---|---|
-| WP1 | Installable executable, parser/help, shared output/error handling, four read commands and local tests | Complete |
-| WP2 | Resource/type creation and metadata updates, UTF-8 files/stdin, metadata clearing and local tests | Complete |
-| WP3 | Lifecycle/deletion commands and local tests; complete all 16 command mappings | Complete |
-| WP4 | Real CLI PostgreSQL tests, role authorization, password-file authentication and representative command workflows | Complete |
-| WP5 | Cumulative prior-stage and CLI regression, corrections and verification | Complete |
-| WP6 | Complete usage guidance, final Stage 5 report, audits and handover | Complete |
-
-WP1 implementation checkpoint `0489e93` and documentation `ea94b08` are pushed.
-WP1 adds `src/arkkan/_cli.py` and the console entry point in `pyproject.toml`.
-It uses standard-library argparse and the public Python API; no SQL or dependency
-changes. Installation refresh succeeded. The final local unit run passed
-**658 tests in 1.27 seconds**, including **66 CLI cases**, with no failures,
-errors or skips. No database tests ran for WP1. Both source and documentation
-review passes completed; WP4 supplies the later real CLI database validation.
-See the [Stage 5 report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE5.md) and
-[CLI usage](README.md#cli-reference). The report is finalized at WP6.
-
-WP2 implementation checkpoint `6b591c7` and documentation `37f2bca` are pushed. WP2 adds
-`resource add`, `resource update`, `type add` and `type update`, bringing the CLI
-to eight of 16 operation mappings. Strict UTF-8 file/stdin reads preserve newlines;
-invalid input fails before an API call. Metadata updates distinguish omitted,
-empty and cleared fields. PostgreSQL retains business policy and authorization.
-No dependencies, SQL or Python API contracts changed. Final development unit
-run: **803 passed in 1.51 seconds**, including 145 new WP2 cases. Both source
-and document audit passes completed. No database tests ran; real CLI validation
-remains WP4. One package at a time remains the agreed execution boundary.
-
-WP3 implementation checkpoint `dd0bff2` and documentation `6b8ef63` are pushed.
-WP3 adds all eight lifecycle/deletion commands, including `type delete`, completing all 16 CLI
-operation mappings. The final development unit run passed **931 tests in 1.77
-seconds**, including 128 new WP3 cases. Two source audits checked command/API
-contracts, force scope, output counts, API boundaries and maintainability.
-No database tests ran and no SQL, dependencies or public API contracts changed.
-WP4 now supplies real executable workflows in guarded staging, separately from
-local doubles and earlier Python API integration evidence.
-
-WP4 adds five cases in `tests/e2e/test_cli_workflows.py`, covering all 16 commands,
-both roles, exact UTF-8 file/stdin retrieval, metadata empty/null persistence,
-lifecycle/deletion policies, all 12 reader write denials, missing-password failure,
-local-input rejection and database rollback. Tests launch the installed executable
-outside the checkout with explicit target settings and temporary mode-0600
-password files; the safety guard precedes each invocation and database operation.
-Temporary credentials are removed; operator credentials and development are untouched.
-Initial checkpoint `c1db1fc` passed all five e2e cases in 337.77 seconds. Audit
-corrections `93a5286` and `a226b9e` strengthen persisted metadata clearing and
-prevent assertion diagnostics from displaying password-file contents. Final
-unit/e2e verification at `a226b9e` passed **936 tests in 345.40 seconds**, with
-no failures, errors or skips. The post-run staging environment check passed.
-Both source and document audit passes are complete; see the Stage 5 report.
-WP4 commits are pushed. Stage 5 acceptance and Stage 4 owner
-acceptance remain pending.
-
-WP5 cumulative regression passed **1,021 tests in 2,288.11 seconds** at
-`44a10aaebe99cf780f01fe3e5f10752e023bfd14` on 2026-11-26: 931 unit,
-85 integration and five e2e executions, with no failures, errors or skips.
-The 1,021 executions expand 170 test functions through parameterization; all
-170 specified identifiers were present. This is one clean cumulative run at that
-revision, including container recreation, all prior-stage tests and CLI workflows.
-The earlier port conflict did not recur; its original cause remains unestablished.
-Both pre-run and post-run staging checks passed; the staging checkout is clean.
-No code, tests, SQL, dependencies or configuration needed correction. Two source
-review passes and two document audit passes completed; see the Stage 5 report
-for scope, command, checksum and limitations. WP5 documentation checkpoint `a625d4c` is pushed.
-
-WP6 completes the CLI reference with a manual validation walkthrough, documents
-the cumulative test recipe and parameterized inventory, and finalizes this
-handover, the report and registry. All six packages are complete; Stage 5 is
-ready for owner acceptance. No application or test changes were needed.
-Owner validation and Stage 4/5 acceptance remain pending; Stage 6 is not authorized.
-
-### Independent CLI audit follow-up (2026-11-29)
-
-The owner supplied two reproduced major findings at `88722af`: CLI-001 exposed
-rejected password arguments, and CLI-002 failed Unicode output under ASCII stdout.
-Both were independently reproduced on pinned Python 3.12.10. Correction `acfdab6`
-sanitizes password-related parser errors at every level while preserving valid
-literal arguments, sets CLI output to UTF-8, and handles write/flush failures
-without sensitive diagnostics or automatic retries. All 16 operations, SQL,
-public API contracts and dependencies are unchanged. Tests add S5-030–035;
-existing real CLI workflows now start with ASCII process output configuration.
-See the Stage 5 report for execution outcomes, source/document audits and the
-owner's 28-item forward / 24-item reverse assessment checklist.
-
-The earlier request to configure development/staging CLI access without repeated
-exports remains pending; no launcher/profile implementation has been made.
-Address it after this audit correction, without conflating it with Stage 6 or
-system-wide distribution. No Stage 4/5 owner acceptance has been supplied.
-
-## 2. Repository checkpoints and delivery
-
-- Development: `/Users/haitham/development/develop/arkkan`, branch `main`.
-- Remote `origin/main` was pushed through WP6 documentation, `88722af`.
-  Audit correction checkpoint `acfdab6` remains local pending an explicit push request.
-- Pushed Stage 4 WP5 test commits are: `79105de`, `b663ad8`, and
-  `7e7d5befb5abcdb7f5175acb93ca5c820f457f1e`. The last changes only the rollback
-  integration test's helper transactions. Application source, SQL and configuration
-  are identical across these checkpoints.
-- Staging: `/Users/haitham/development/stage/arkkan`, detached at `acfdab6` for
-  CLI audit correction regression; WP5 cumulative regression ran at `44a10aa`. Earlier Stage 4 runs and their revisions remain
-  recorded above; they are not evidence of current cumulative regression.
-- Stage 3 historical tested implementation:
-  `da6d921758f07356a5fefa340ad63678a09b88d6`; documentation closeout:
-  `f092375f095c59d1b7ad942c323b98e401221ad3`. Both were pushed. Later commits
-  recorded owner acceptance and the Stage 4 packages above.
-- The working tree was clean at the start of the audit correction; no requirements
-  were modified for these defects.
-
-The owner prefers repository commits as delivery. Do not produce replacement
-ZIPs unless requested. The earlier ZIP-based handover workflow is obsolete.
-
-## 3. Stage 3 validation and audit evidence
-
-The coding assistant executed tests on the owner's Mac, using the project's
-local virtual environments and isolated staging PostgreSQL instance.
-
-| Execution | Actual outcome |
+| Latest regression (2026-12-01) | Result |
 |---|---|
-| Development unit suite | 272 passed |
-| Staging unit and integration suite at `da6d921` | 351 passed: 272 unit + 79 integration; zero failures, errors or skips |
-| Full suite duration | 1585.98 seconds, approximately 26 minutes |
-| Post-suite staging environment check | Passed |
+| Unit | 1,236 passed |
+| Integration | 85 passed |
+| E2E | 6 passed |
+| Full regression | 1,327 passed in 152.83 seconds |
+| Manual profile override | Passed; active `stage_admin` preserved |
+| Real cross-instance targeting | Passed using temporary staging-only type; absent from development; cleanup verified |
+| Fixture execution | Function-scoped setup/teardown confirmed by pytest output and targeted S5-025 rerun |
 
-All 106 test identifiers were represented: S1-001–006, S2-001–068 and S3-001–032.
-The suite covers the whole cumulative implementation, including clean initialization,
-dry runs, reruns, upgrade preservation, rollback, protected types, reads/writes,
-lifecycle and deletion policy, concurrency, role permissions and container persistence.
+See Stage 5 report Section 11 for exact commands, prior failures, timings and limitations. The test isolation audit found no removed setup, teardown or staging guards. Earlier tests were substantially slower; the cause remains unknown. Do not claim the performance improvement was intentionally implemented or independently measured beyond the supplied results.
 
-Durable evidence is in
-[TEST_EXECUTION_PHASE1_STAGE3.md](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE3.md).
-The supplementary JUnit file was written to
-`/private/tmp/arkkan-stage3-da6d921.xml`; it may not survive temporary-file cleanup.
-Its checksum is retained in the report. Test definitions and traceability are
-in [TEST_SPECIFICATION.md](arkkan.wiki/TEST_SPECIFICATION.md).
+Current implementation includes 39 ordered migrations and 17 database operation mappings. The recovery added CLI profiles, corrected offline help and diagnostics, and introduced `type list` (migrations 038 and 039). The two historical upgrade-test failures were corrected by the approved pre-production strategy: test current initialization, idempotency and contracts, defer formal production-version upgrade integrity testing. S3-007 was repurposed; S3-019 retired. The final suite passed after these changes. No product code changed in that test-policy correction.
 
-Completed source reviews covered (1) requirements and correctness, (2) engineering
-quality, maintainability and regression risk, plus a distinct reviewer-perspective
-inspection of security, concurrency, transaction boundaries and test effectiveness.
-These were separate passes by the coding assistant, not external independent reviewers.
-README, DEVELOPMENT, TEST_SPECIFICATION, AGENTS and the Stage 3 execution report
-each received content/compliance and document-quality audits before WP6 was committed.
+### Historical checkpoints
 
-## 4. Open items, known issues and deferred work
+Stage 3 tested implementation `da6d921` and documentation `f092375`; Stage 4 validation checkpoint `7e7d5be`, documentation `b5257ca`; earlier Stage 5 cumulative run `44a10aa`, audit correction `acfdab6`. These are historical checkpoints, not the latest acceptance baseline. The stage execution reports retain work-package histories and test evidence. Stage 4's earlier transient port conflict and subsequent targeted retest do not constitute one clean full-suite run at the historical Stage 4 revision.
 
-1. **Stage 3 is accepted.** The owner will wait for the CLI before further manual
-   testing. No additional owner validation is a pending Stage 3 acceptance gate.
-2. **Stage 4 WP1–WP6 are complete; owner acceptance is pending.**
-   Final documentation and the Stage 4 execution report are in the repository.
-   The transient S2-030 port conflict and successful retest are recorded above;
-   its root cause was not established.
-   The owner explicitly authorized Stage 5 while deferring Stage 4 acceptance
-   until the CLI supports manual validation.
-3. **No unresolved Stage 3 defect is recorded.** S3-KI-001 through S3-KI-010 are
-   retained as resolved findings in the final execution report. Do not delete that
-   history or treat resolved findings as unfinished work. Notable corrections were
-   freezing bulk-selection IDs before default demotion, disambiguating the add-resource
-   conflict constraint, strengthening preservation/concurrency assertions, and
-   revoking test-role CONNECT grants before restrictive role cleanup.
-4. **Development database application state is not established by this handover.**
-   The final automated suite did not initialize development. Check its current state
-   read-only before proposing a manual apply; never use it for automated DB tests.
-5. **Staging tests clean up application objects.** A successful suite does not leave
-   a ready-to-use application dataset. Do not apply/reset anything while an owner
-   validation run may be active.
-6. **Deferred improvements remain deferred.** See [BACKLOG.md](arkkan.wiki/BACKLOG.md):
-   UX-01–05, ENV-01–02 and REC-01. Backup/recovery utilities remain Phase 4 and belong
-   in Arkkan, not pyprojectgen. Workflow terminology consolidation is deferred.
-7. **Recovery evidence remains limited.** Stage 2 recorded a same-cluster logical
-   backup/restore drill. The exact manual procedure in DEVELOPMENT retains its
-   pending-validation label; Stage 3 did not rerun it or establish full-cluster recovery.
+## 3. Documentation recovery
 
-## 5. Read first and preserve these decisions
+The Phase 1 closure package contains all 17 registered Markdown documents with original repository paths. It combines the latest staging archive with the later replacement requirements, README, test specification, execution reports and backlog. The final consistency pass corrected remaining references to the renamed `TEST_STRATEGY.md` and aligned manual profile verification instructions with the authorized temporary marker procedure. The handover was updated last. No application code, SQL or executable tests were changed in this documentation package.
 
-Start with the original prompt, then [AGENTS.md](AGENTS.md) and its task-specific
-reading sequence. The following externally supplied files are local to this host:
+| Document | Authoritative purpose / recovery status |
+|---|---|
+| [AGENTS.md](AGENTS.md) and [registry](arkkan.wiki/DOCUMENT_REGISTRY.md) | Entry point and discovery; read approved document scopes. |
+| [Document governance](arkkan.wiki/DOCUMENT_GOVERNANCE.md) | Generic scope, content ownership, relocation and two-pass audit rules. |
+| [Functional requirements](arkkan.wiki/FUNCTIONAL_REQ.md) | Functional policies and roles; updated. |
+| [Technical requirements](arkkan.wiki/TECHNICAL_REQ.md) | Implementation contracts and stage gates; updated for profiles, version/help, initialization and validation. |
+| [README](README.md) | End-user installation, configuration and public interfaces; updated. |
+| [Coding conventions](arkkan.wiki/CODING_CONVENTIONS.md) | Engineering and help presentation; updated. |
+| [Development guide](arkkan.wiki/DEVELOPMENT.md) | Developer operations and Quick Reference; updated. |
+| [Test strategy](arkkan.wiki/TEST_STRATEGY.md) | Safety, isolation and test policy; updated. |
+| [Test specification](arkkan.wiki/TEST_SPECIFICATION.md) | 236 automated test functions and one manual case represented by 237 unique identifiers; updated. Function-name traceability does not establish exhaustive behavioral coverage. |
+| Stage execution reports | Historical records preserved; Stage 4 acceptance and Stage 5/6 closure evidence added. |
+| [Backlog](arkkan.wiki/BACKLOG.md) | Deferred work, including TEST-03 and CLI-014–016; updated. |
 
-- `/Users/haitham/development/ai/ai-prompt-library/prompts/llm.software.developer.prompt.md`
-- `/Users/haitham/development/ai/ai-prompt-library/extensions/software.architecture.principles.md`
-- `/Users/haitham/development/ai/ai-prompt-library/extensions/llm.document.governance.process.md`
-- `/Users/haitham/development/ai/ai-prompt-library/extensions/llm.general.clarification.process.md`
+The owner must install/review the replacements in the **development** checkout, inspect `git status` and `git diff`, and commit/push only after approval. Do not overwrite newer local modifications. Confirm the final documentation checkpoint separately from the tested implementation revision. The earlier individual deliveries are superseded by the consolidated versions only where the owner has not made newer changes.
 
-For implementation, read complete FUNCTIONAL_REQ, TECHNICAL_REQ, CODING_CONVENTIONS,
-TESTING, DEVELOPMENT and TEST_SPECIFICATION in `arkkan.wiki`, plus applicable reports.
-Read DOCUMENT_GOVERNANCE before documentation changes. Requirements remain authoritative;
-distinguish attached-document guidance from the user's current request.
+### Relocation and audit continuity
 
-- PostgreSQL owns business rules. Python wrappers must use parameterized SQL,
-  preserve the common JSON response, translate database errors at the API boundary,
-  and manage connections/transactions without duplicating lifecycle rules.
-- Public SQL lives in `arkkan_api`; internal helpers and tables live in `arkkan`.
-  Runtime roles have function permissions, not direct table/helper access.
-- Every completed SQL API response goes through `arkkan.api_response`; retain safe
-  error messages, qualified references and safe function search paths.
-- Resource mutations serialize on the parent definition. Bulk selection is captured
-  before default demotion; the unique default index remains a backstop.
-- Keep `_migration_workflow.py` and `_initialization_connection.py` generic, separate
-  from `_db_migrations.py` and `sql/migrations/`. Initialization defaults to read-only
-  planning; only `--apply` writes. Preserve compliant objects, data and credentials;
-  reject conflicting definitions rather than replacing them.
-- Implement/fix in development, commit, then deploy an exact revision to staging.
-  Never edit staging source or bypass `_staging_connection` safety checks.
-- Keep both source audit passes and a prioritized findings register. After two
-  unsuccessful fixes of one defect, use the original prompt's Deep Debug Process.
-- Keep one test specification and one final execution report per stage. Audit actual
-  final documents twice and preserve unrelated content. Do not fill intentionally
-  blank README sections prematurely.
-- Stage 3 was authorized autonomously without intermediate package approvals.
-  That does not authorize later stages. Commit completed authorized packages;
-  verify the current request before publishing new work.
+The following decisions have durable homes: REL-001 exact API operation and response assertions in test specification (S4-001 and applicable contract cases); REL-002 audit attribution deferred in Technical Requirements, Log Schema (Phase 3); REL-003 help/version/diagnostic tests in Test Specification, CLI help and profile sections; REL-004 help inspection in Test Strategy Section 4; REF-001 renamed testing-document references; REL-008 historical backup evidence in Stage 2 report Section 5; REL-009 production recovery requirements in Technical Requirements, Data Architecture; REL-010 no migration tracking table in Initialization. REL-007 historical inventories are represented in stage reports, including the 1,095-execution correction checkpoint in Stage 5 and older WP counts in Stage 3.
 
-## 6. Environment and owner validation
+REL-005 (internal API/migration implementation details removed from the development guide) and REL-006 (detailed historical coverage/fixture descriptions removed from the development guide) have been checked against current contract and test descriptions at a summary level; complete line-by-line relocation reconciliation is not established. Preserve these items as outstanding review work rather than claim full closure. The original material remains in the earlier `arkkan-scoped-documents.zip`, `arkkan.wiki/DEVELOPMENT.md`, especially Application Database Initialization, Automated Tests, Python API Integration Validation, and CLI Development and Validation; the historical staging archive `arkkan(20261201-235626).zip` also preserves the pre-closeout handover and repository. Retain these original artifacts until any outstanding unique information is reconciled. Do not restore historical function counts as current requirements. No extra permanent tracking document is authorized.
+
+## 4. Environment and working practices
 
 | Setting | Development | Staging |
 |---|---|---|
+| Checkout | `~/development/develop/arkkan` | `~/development/stage/arkkan` |
 | Container | `arkkan-db-dev` | `arkkan-db-test` |
 | Database | `arkkan_dev` | `arkkan_test` |
-| Host port | 5441 | 5442 |
-| Independent identity | `development` | `staging` |
+| Host/port | `localhost:5441` | `localhost:5442` |
+| Environment identity | `development` | `staging` |
+| CLI profile used in manual testing | `dev_admin` | `stage_admin` |
 
-Baseline: macOS, Python 3.12.10, pytest 9.1.1, Psycopg binary 3.3.9 and PostgreSQL
-`18.7-bookworm`. Each checkout has its own `.venv` and ignored `.env`. Storage is
-external under `~/development/data/arkkan/`. Credentials are operator-managed;
-reuse protected files without displaying, committing or recreating them.
+macOS, Python 3.12.10, pytest 9.1.1, Psycopg 3.3.9 and PostgreSQL 18.7-bookworm are the recorded environment. Both checkouts have independent editable `.venv` installations and ignored `.env` configuration; PostgreSQL storage is external. The owner also installed a separate system-wide pipx CLI. Its installation source was development and its executable was `/usr/local/bin/arkkan`; reinstall it if the owner wants a newly changed CLI to be available system-wide.
 
-The owner was given this Stage 3 validation sequence and subsequently chose
-to wait for the CLI. It targets the historical Stage 3 checkpoint. It remains an
-optional reference, not a pending acceptance requirement or evidence of owner
-execution. Preserve local changes before switching revisions.
-Do not start a second suite against the same staging database concurrently.
+The last manual profile inspection reported `stage_admin` active, `dev_admin` configured as default. Both databases successfully returned seven seeded resource types after the staging marker was removed. These observations are historical, not a guarantee of current database or profile state. Automated tests remove application objects during cleanup, so reinitialize the verified staging database before manual use when necessary.
 
-```bash
-cd /Users/haitham/development/stage/arkkan
-git status --short
-git fetch origin
-git switch --detach f092375
-.venv/bin/python scripts/manage_environment.py setup
-.venv/bin/python scripts/manage_environment.py check
-.venv/bin/python -m pytest tests/unit tests/integration -v \
-  --junitxml=/private/tmp/arkkan-stage3-owner-validation.xml
-.venv/bin/python scripts/manage_environment.py check
-```
+Use the [Development Guide Quick Reference](arkkan.wiki/DEVELOPMENT.md#quick-reference) for commands. The owner prefers complete replacement files with original repository paths, not patches; inspect prior revisions and do not overwrite newer work. For testing, use the checkout-local executable and interpreter, verified staging and a pinned committed revision. Do not launch concurrent database suites or use development/production for automated database tests. Do not reveal credentials.
 
-Expected baseline: 351 passed, no failures/skips, then a successful environment
-check. `setup` can start a stopped verified container and reuse existing storage.
-Automated tests reset application objects and test data; never run them against
-development or production. Investigate failures and fix in development before
-redeploying and rerunning affected tests and applicable regressions.
+## 5. Deferred work and decisions
 
-## 7. Pickup instruction for the new chat
+The backlog is authoritative for deferred changes. Do not implement these as part of documentation closeout or claim them already implemented.
 
-Read this handover and governing sources; inspect Git status, recent commits and
-the staging checkout without disturbing an active validation run. Preserve newer
-owner changes. Review any supplied validation results and resolve confirmed issues
-within the authorized scope. Stage 3 acceptance is already recorded; do not ask
-the owner to accept it again. Stage 4 is ready for owner acceptance. Review
-[its final report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE4.md), including the
-transient port conflict and successful rerun; do not describe it as one clean
-full-suite run at the final test revision.
+- CLI-014: one row per migration showing assessment and execution result, with summary counts; dry-run assessment only.
+- CLI-015: explicit profile override confirmation on stderr with resolved profile, host, port and database.
+- CLI-016: silence routine successful write output, preserve JSON mode, read output, errors and explicit-profile confirmation.
+- TEST-01: independently selectable focused E2E cases. PERF-01: performance investigation without reducing safety, isolation or coverage. TEST-02: formal production release-to-release upgrade testing after a production baseline exists.
+- **TEST-03:** dedicated testing infrastructure work package after Phase 1 closure and before Phase 2 development. Structured Python test docstrings generate the Markdown test specification without importing test modules. Test-type IDs `UT-NNNN`, `IT-NNNN`, `E2E-NNNN`, `MT-NNNN`, assigned by developer/LLM finding the highest previously assigned ID and incrementing; no allocator or sequence counter. Preserve retired IDs and historical traceability. Resolve metadata schema, manual and parametrized case representation, retirement record and generation/validation workflow during design. Full details and acceptance criteria are in the backlog.
 
-Stage 5 WP1–WP6 are complete. Direct owner testing to the
-[manual CLI walkthrough](README.md#manual-cli-validation) and
-[cumulative staging recipe](arkkan.wiki/DEVELOPMENT.md#stage-5-cumulative-validation).
-Review reported issues within the authorized scope. Do not repeat completed
-packages or treat package completion as owner acceptance. Await explicit
-authorization before Stage 6; retain one work package at a time.
+Phase 2 containerization, Phase 3 audit logging and Phase 4 production readiness remain governed by the Technical Requirements. Do not invent designs for these stages or bring them forward without approval. The same-cluster backup/restore drill is not full-cluster recovery validation; its limitations remain recorded in the Stage 2 report.
+
+## 6. Resume instructions
+
+1. Read the owner-supplied developer prompt, architecture principles, clarification process and [AGENTS.md](AGENTS.md), then use the registry to locate governing documents. The project follows the approved document scopes, mandatory two-pass audits and authorization boundaries. Prioritize compliance over speed; do not repeatedly stop for routine approvals already granted.
+2. Inspect the actual development/staging revisions, working trees and any newer owner edits. Review/install the consolidated documentation package in development and verify its checkpoint. Reconcile the remaining relocation checks before declaring the documentation audit fully closed.
+3. Phase 1 is already accepted; do not seek duplicate acceptance or rerun tests solely to relabel them Stage 6. Review the closure evidence in Stage 5 report Section 12. Verify the final documentation Git checkpoint; retain the disclosed limitations.
+4. Obtain authorization for TEST-03 and design the dedicated work package before implementing it. Do not proceed directly to Phase 2.
+
+External governing instructions were supplied in the owner's prompt library (`llm.software.developer.prompt.md`, `software.architecture.principles.md`, `llm.document.governance.process.md`, `llm.general.clarification.process.md`). Reuse them as provided rather than reconstructing their contents from this handover.

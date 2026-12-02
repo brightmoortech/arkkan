@@ -24,7 +24,7 @@
   database `arkkan_test`, host port 5442. The coding assistant executed the tests
   on this host; these are not owner-reported manual results.
 - Authority: [Functional Requirements](FUNCTIONAL_REQ.md),
-  [Technical Requirements](TECHNICAL_REQ.md), [Testing Governance](TESTING.md)
+  [Technical Requirements](TECHNICAL_REQ.md), [Testing Governance](TEST_STRATEGY.md)
   and [Test Specification](TEST_SPECIFICATION.md).
 
 ## 1. Delivered scope
@@ -185,3 +185,7 @@ SQL, dependencies and configuration at `7e7d5be`. Subsequent changes require
 applicable verification. No CLI, Linux deployment, production-readiness or new
 backup/recovery validation is included. Historical recovery limitations remain
 in the Stage 2/3 reports and development guide.
+
+## 5. Owner acceptance (2026-12-01)
+
+The owner approved Phase 1 closure after reviewing the cumulative macOS regression (1,327 passed) and successful CLI/manual profile validation. Stage 4 is accepted; the earlier deferred acceptance in Sections 1–4 describes the historical checkpoint, not current status. See [Stage 5 execution report](TEST_EXECUTION_PHASE1_STAGE5.md), Sections 11–12, for cumulative evidence. No additional Stage 4-only run is claimed. The historical port-conflict and recovery limitations remain unchanged.

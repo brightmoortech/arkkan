@@ -12,7 +12,7 @@
 
 ## 1. Mandatory Rules
 
-**Follow these conventions without sacrificing compliance for implementation speed.** Follow `FUNCTIONAL_REQ.md`, `TECHNICAL_REQ.md`, the Software Architectural Principles and the Software Developer prompt. These conventions do not authorize changes to approved requirements, API contracts or implementation stage boundaries. Follow `TESTING.md` for automated testing governance.
+**Follow these conventions without sacrificing compliance for implementation speed.** Follow `FUNCTIONAL_REQ.md`, `TECHNICAL_REQ.md`, the Software Architectural Principles and the Software Developer prompt. These conventions do not authorize changes to approved requirements, API contracts or implementation stage boundaries. Follow `TEST_STRATEGY.md` for automated testing governance.
 
 - Never introduce unauthorized conventions or change approved interface contracts. Use the applicable clarification process when a material conflict or missing convention requires a user decision.
 - Never misrepresent implemented functionality in user-facing output.
@@ -227,4 +227,4 @@ Subcommands
 
 ### 11.7 Inspection Criteria
 
-Inspect the rendered help at every applicable level. Verify the actual syntax, command names, descriptions, accepted values, defaults, outcomes, restrictions, consequences and exit statuses against the approved requirements and implementation. Verify that a first-time user can understand why and how to use the command without reading its source code. Check section order, spacing, alignment, indentation, terminology, capitalization and output boundaries. Correct misleading, redundant or confusing information and formatting defects before delivery. Follow `TESTING.md` for automated testing and acceptance governance.
+Inspect the rendered help at every applicable level. Verify the actual syntax, command names, descriptions, accepted values, defaults, outcomes, restrictions, consequences and exit statuses against the approved requirements and implementation. Verify that a first-time user can understand why and how to use the command without reading its source code. Check section order, spacing, alignment, indentation, terminology, capitalization and output boundaries. Correct misleading, redundant or confusing information and formatting defects before delivery. Follow `TEST_STRATEGY.md` for automated testing and acceptance governance.

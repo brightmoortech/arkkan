@@ -17,57 +17,134 @@ for authorized applications to discover and retrieve reusable prompt content.
 Consuming applications assemble resources into prompts; `arkkan` does not
 assemble prompts.
 
-**Current status:** Phase 1, Stage 2 (Database Foundation) was accepted on
-November 24, 2026. Stage 3 implements all 16 PostgreSQL API operations and their
-role permissions and was accepted on November 25, 2026. See the
-[Stage 3 execution report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE3.md) for validation
-evidence. Stage 4 implements all 16 Python API functions and is ready for owner
-acceptance. The [Stage 4 execution report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE4.md)
-records successful coverage of all 677 tests across cumulative execution and a
-targeted rerun, including the transient staging failure. Stage 4 acceptance is
-deferred until the owner can validate through the CLI. Stage 5 WP1–WP3 provide
-all 16 CLI operation mappings, including lifecycle changes and deletion. WP4
-adds real executable validation in staging. WP5 cumulative regression passed
-all 1,021 parameterized test executions at `44a10aa`. WP6 documentation closeout
-is complete. Independent audit corrections for password diagnostics and Unicode
-output are recorded in the Stage 5 report; owner acceptance remains pending.
-
-For development setup and automated testing, see [DEVELOPMENT.md](arkkan.wiki/DEVELOPMENT.md).
-
 ## Features
+
+- Store immutable versions of reusable prompt resources and manage their lifecycle.
+- Discover resource types, resource metadata and default versions.
+- Retrieve content through the CLI or Python API using explicit selection policies.
+- Manage resources using PostgreSQL-enforced administrator and reader permissions.
+- Select named database connections independently of the current working directory.
 
 ## System Requirements
 
+Python 3.12.10, PostgreSQL 18 and access to an initialized arkkan database.
+The CLI and Python API have been validated on macOS. Linux runtime validation
+remains pending. No Docker installation is required on a client connecting to
+an existing database.
+
 ## Installation
+
+From the source repository root, install the CLI into a pipx-managed environment
+using Python 3.12.10 (pipx must already be installed):
+
+```bash
+pipx install --python python3.12 .
+arkkan --version
+```
+
+Ensure the pipx executable directory is on `PATH`. To install the Python API
+instead, use Python 3.12.10 in your consuming application's virtual environment
+and run `python -m pip install /path/to/arkkan` using the source directory's path.
+The package declares its runtime dependencies.
+
+For repository-specific editable installations and the optional system-wide
+installation utility, see [DEVELOPMENT.md](arkkan.wiki/DEVELOPMENT.md#development-setup).
 
 ## Configuration
 
+Create the CLI configuration template:
+
+```bash
+arkkan config init
+```
+
+This creates `~/.config/arkkan/cli.config.toml` without overwriting an existing
+file. The template contains a commented example and no selected default.
+Edit it to define profiles for your actual database instances and accounts.
+For example:
+
+```toml
+[profiles.reader]
+host = "localhost"
+port = 5432
+database = "arkkan"
+user = "arkkan_user"
+
+[profiles.admin]
+host = "localhost"
+port = 5432
+database = "arkkan"
+user = "arkkan_admin"
+
+[general]
+default_profile = "reader"
+```
+
+The host and port are illustrative. Each profile requires `database` and `user`;
+`host` defaults to a local socket and `port` to 5432. Profile names are user-defined.
+The `[general]` table and default selection are optional. Edit the TOML file to
+add, remove or change profiles. Never put passwords in this file.
+
+Store credentials in the PostgreSQL password file (`~/.pgpass` by default,
+or the path designated by `PGPASSFILE`). On macOS, restrict the file to your
+account with `chmod 600 ~/.pgpass` (adjust the path if using a different file).
+The entries use `host:port:database:user:password` format; use the actual
+connection values and credentials provided by your database administrator.
+Do not enter passwords as CLI arguments. The CLI isolates connection-target
+settings from inherited libpq environment variables; it retains password-file
+and transport settings. The Python API uses separate process configuration
+as described below.
+
+### Profile selection
+
+| Command | Purpose |
+|---|---|
+| `arkkan config init` | Create the configuration template. |
+| `arkkan profile list` | List profiles, connection details and active/default indicators. |
+| `arkkan profile current` | Display the effective profile and its selection source. |
+| `arkkan profile use PROFILE` | Persist an active profile. |
+| `arkkan profile reset` | Clear the active selection and fall back to the configured default, if any. |
+| `arkkan --profile PROFILE type list` | Override the selection for this operation only. |
+
+Database operations choose the explicit override first, then the active profile,
+then the configured default. Without any selection, they fail with guidance.
+The active selection is stored in `~/.local/state/arkkan/cli.state.toml`;
+manage it with the profile commands rather than editing it. Configuration and
+profile commands operate locally without connecting. Put `--profile` before
+`resource` or `type`; it does not persist the selection.
+
 ## Initialization
 
+The database administrator must initialize the target before clients can use it.
+For a locally provisioned repository environment, follow the verified target,
+dry-run and apply procedure in [Application Database Initialization](arkkan.wiki/DEVELOPMENT.md#application-database-initialization).
+The initializer creates application objects in an existing database; it does not
+create the database or set login passwords. An authorized administrator must
+configure role credentials separately (for example, with interactive `psql`
+`\password`) before password-authenticated use. Clients of an existing initialized
+instance do not need to run initialization.
+
 ## Getting Started
+
+After configuring a profile and credentials, run:
+
+```bash
+arkkan profile list
+arkkan profile current
+arkkan type list
+arkkan resource list -t task
+```
+
+If no profile is selected, run `arkkan profile use PROFILE` with a configured
+profile name. An empty resource list is a valid result. Use `arkkan --help`
+and command-specific `-h` for available syntax. Confirm the intended profile
+before performing mutations.
 
 ## CLI Reference
 
 Use the following commands to manage and retrieve resources and resource types.
-
-Install or refresh the executable from the project root in the existing virtual
-environment:
-
-```bash
-.venv/bin/python -m pip install --no-deps --no-build-isolation -e .
-.venv/bin/arkkan --help
-```
-
-For a new environment, first follow the [development setup](arkkan.wiki/DEVELOPMENT.md#development-setup)
-to install the pinned build and runtime dependencies. Activate `.venv` to use
-`arkkan` from `PATH`, or use its absolute executable path from another directory.
-No system Python changes are needed.
-
-The CLI uses the same process connection settings and protected password file
-as the Python API below; it does not load `.env` automatically. Set `PGDATABASE`
-and `PGUSER`, plus `PGHOST`, `PGPORT` and `PGPASSFILE` as needed. The target must
-already be initialized. PostgreSQL enforces the selected role's permissions.
-There is no password option or setup subcommand.
+The selected profile must point to an initialized database; PostgreSQL enforces
+its account permissions.
 
 | Command | Purpose |
 |---|---|
@@ -93,11 +170,12 @@ There is no password option or setup subcommand.
 
 Append `-j` to any available operational command for the complete API response
 JSON. Without it, `resource get` writes only content, preserving empty content
-and existing newlines; other commands print concise metadata. Human-readable
+and existing newlines; other commands print concise metadata or mutation confirmations. Human-readable
 API errors go to standard error; JSON API errors go to standard output with
 exit code 1. Success exits 0; syntax/local input errors exit 2. `-m` requires
 `-v`; options belong to their own command. `-h` and `--help` work at each
-implemented command level without connecting.
+implemented command level without connecting. `arkkan -v` and `arkkan --version`
+also operate offline.
 
 CLI output uses UTF-8, including redirected content, JSON, metadata and errors,
 regardless of `PYTHONIOENCODING`. Rejected `--password VALUE` and
@@ -144,81 +222,33 @@ arkkan type add custom -d 'Custom resources'
 arkkan type update custom --clear-description
 ```
 
-WP1–WP3 have local unit coverage; WP1 also verifies executable installation.
-WP4 exercises real CLI database workflows, permissions and password-file use;
-see the [Stage 5 execution report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE5.md).
+### Example resource lifecycle
 
-### Manual CLI validation
-
-Use the development database for owner testing. First follow
-[Application Database Initialization](arkkan.wiki/DEVELOPMENT.md#application-database-initialization):
-verify the target, review the dry run, and apply pending migrations deliberately.
-Provisioning alone creates the environment identity, not the application tables.
-Initialization creates login roles without passwords; a privileged operator must
-set their passwords separately (for example, with interactive `psql` `\password`)
-and maintain matching entries in the protected client password file. Reuse existing
-credentials when already configured. Do not use the setup superuser for CLI testing.
-
-After initialization, use a separate shell from setup commands. For the documented
-local development instance, run from the repository root and select the target
-and existing password file:
+With the example `admin` and `reader` profiles configured, choose an unused slug.
+Run each command individually and inspect the result before continuing.
 
 ```bash
-export PGHOST=localhost PGPORT=5441 PGDATABASE=arkkan_dev
-export PGUSER=arkkan_admin
-export PGPASSFILE="$HOME/.pgpass"
-source .venv/bin/activate
-arkkan resource list -t task -j
+printf '%s\n' 'Example prompt' | arkkan --profile admin resource add cli-example v1 -t task -f - -s enabled_default
+arkkan --profile reader resource get cli-example
+arkkan --profile reader resource info cli-example -j
 ```
 
-Adjust the password-file path to your existing file; it needs matching entries for
-both `arkkan_admin` and `arkkan_user`, with permissions `0600`. The initial list
-should succeed even when empty. Connection failures require checking the selected
-target and credentials. If authentication succeeds but API calls fail, review
-the initialization dry run and role permissions.
-
-The following walkthrough writes one resource. Choose an unused slug; these examples
-use `cli-review-example`. Run commands individually and inspect each result before
-continuing. They are suggested manual checks, not additional execution evidence.
+To remove only that example:
 
 ```bash
-printf '%s\n' 'Example prompt' | arkkan resource add cli-review-example v1 -t task -f - -s enabled_default
-arkkan resource get cli-review-example
-arkkan resource info cli-review-example -j
-arkkan resource update cli-review-example -d ''
-arkkan resource update cli-review-example --clear-description
-arkkan resource info cli-review-example -j
-PGUSER=arkkan_user arkkan resource get cli-review-example -v v1
-PGUSER=arkkan_user arkkan resource update cli-review-example -d denied
+arkkan --profile admin resource state cli-example -v v1 -s disabled -F
+arkkan --profile admin resource state cli-example -v v1 -s obsolete
+arkkan --profile admin resource delete-version cli-example -v v1
+arkkan --profile admin resource delete cli-example
 ```
 
-The reads should return the supplied content; metadata should show the description
-cleared to null. The reader update should fail with exit code 1 and leave metadata
-unchanged. Inspect `echo $?` immediately after a command to see its exit code.
-For local rejection, `arkkan resource get cli-review-example -m strict` should
-exit 2 because `-v` is missing, without connecting.
-
-To remove only this example, return to the administrator shell and run:
-
-```bash
-arkkan resource state cli-review-example -v v1 -s disabled -F
-arkkan resource state cli-review-example -v v1 -s obsolete
-arkkan resource delete-version cli-review-example -v v1
-arkkan resource info cli-review-example -j
-arkkan resource delete cli-review-example
-```
-
-The info command should show the retained definition with no versions, before the
-last command removes it. Avoid global `resource cleanup` for this walkthrough:
-it acts on obsolete versions across the database. For automated validation of
-all work packages, follow the [cumulative staging recipe](arkkan.wiki/DEVELOPMENT.md#stage-5-cumulative-validation).
-Automated tests reset staging application data and must not overlap manual testing.
+Avoid global `resource cleanup` when removing a single example; it operates
+across all resources in the selected database.
 
 ## Python API Reference
 
-Install the package in the project virtual environment using the
-[development setup](arkkan.wiki/DEVELOPMENT.md#development-setup). Run consuming
-Python programs with that environment's interpreter. All 17 public operations
+Install the package in your consuming application’s Python 3.12.10 virtual
+environment as described in Installation. Run programs with that interpreter. All 17 public operations
 are exported from `arkkan`; underscore-prefixed modules are internal.
 
 The read functions are:
@@ -240,7 +270,7 @@ response = get_resource_content("example", "v1", "version_priority")
 Set `PGDATABASE` and `PGUSER` in the process environment, with `PGHOST`, `PGPORT`
 and `PGPASSFILE` as needed. Use an authorized `arkkan_user` or `arkkan_admin`
 account and its protected client password file. The Python API does not load
-`.env` automatically. The target database must already have the Stage 3 SQL API
+`.env` automatically. The target database must already have the SQL API
 initialized; importing the package does not initialize or connect to it.
 
 Functions return the decoded common JSON response defined in
@@ -270,8 +300,7 @@ else:
 including resources with no versions. `list_resource_types()` returns all registered
 resource types in slug order with their stored descriptions and system-type flags.
 See the technical requirements for full
-response payloads and PostgreSQL selection policies. See
-[the Stage 4 report](arkkan.wiki/TEST_EXECUTION_PHASE1_STAGE4.md) for validation results and revisions.
+response payloads and PostgreSQL selection policies.
 
 Resource and resource-type administration functions are also exported from
 `arkkan` and require `arkkan_admin` permissions, enforced by PostgreSQL:
@@ -328,8 +357,34 @@ default-preservation and deletion rules; these wrappers do not duplicate them.
 
 ## Examples
 
+See the CLI lifecycle example and Python API examples above.
+
 ## Security and Access Management
+
+Use a reader account for discovery and retrieval, and an administrator account
+for mutations. PostgreSQL enforces authorization; CLI profile names are not
+roles and do not grant privileges. Keep password files private. Confirm the
+target and account before writes. Do not use the database setup superuser for
+routine application access.
 
 ## Backup and Recovery
 
+Database backups and restoration are the responsibility of the database operator.
+For the local development environment, see [the backup and restore procedure](arkkan.wiki/DEVELOPMENT.md#manual-development-database-backup-and-restore).
+
 ## Troubleshooting
+
+| Symptom | Action |
+|---|---|
+| CLI not found | Check installation and `PATH`; run `arkkan --version`. |
+| Configuration file missing | Run `arkkan config init`, then edit the template. |
+| No profile selected | Run `arkkan profile list` and `arkkan profile use PROFILE`, or configure a default. |
+| Unknown or stale profile | Check the TOML file; use an existing profile or reset the active selection. |
+| Database connection failure | Check `arkkan profile current` (or the explicit override), server availability and matching password-file entries. |
+| Database operation failed | Ask the administrator to verify installed API migrations and inputs. |
+| Access denied | Select an account authorized for the operation. |
+| Invalid arguments | Follow the command-specific help reference in the error message. |
+
+Do not automatically retry a write after a commit or output failure: the change
+may already have committed. Verify the outcome first.
+

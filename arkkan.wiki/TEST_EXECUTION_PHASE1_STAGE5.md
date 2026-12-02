@@ -12,10 +12,7 @@
 
 ## Phase 1, Stage 5: CLI
 
-**Status:** WP1–WP6 complete; independent audit corrections under validation. This is the final
-Stage 5 execution report. Stage 4 acceptance is deferred until owner CLI testing.
-The owner explicitly authorized Stage 5; no owner acceptance or manual test
-results are claimed.
+**Current status (2026-12-01):** Stage 5 accepted; Phase 1 complete and accepted by the owner, including Stage 6 using existing validation evidence. Sections 1–10 retain historical execution evidence; Section 11 records the latest validation; Section 12 records closure.
 
 ## 1. Work packages
 
@@ -380,7 +377,7 @@ Development regression on Python 3.12.10:
 **1,005 passed in 8.95 seconds**, zero failures/errors/skips. Tested source and
 tests are committed as `acfdab6`; six new functions add 74 parameterized executions.
 The initial focused CLI run passed 138 executions before closed-descriptor
-coverage was added. The complete suite inventory is now 1,095 executions.
+coverage was added. The complete suite inventory at that historical correction checkpoint was 1,095 executions: 176 functions in 16 files, comprising 124 unit functions (1,005 executions), 47 integration functions (85 executions) and five end-to-end functions (five executions). This is historical collection information, not a claim that every execution passed at that checkpoint.
 
 Staging's initial `manage_environment.py check` reported its container stopped.
 An initial unit/e2e run at `acfdab6` produced **1,005 passed and five setup errors
@@ -447,3 +444,71 @@ capabilities map as follows; inspection found no additional operational commands
 This checklist groups many behaviors per command and is not exhaustive atomic
 requirements traceability or a code-coverage measurement. It cannot establish
 absence of all defects. Owner acceptance and Stage 6 authorization remain separate.
+
+## 11. Stage 5 regression and manual verification (2026-12-01)
+
+### Evidence and environment
+
+- Final tested commit: `8bfe00e2c21e3762759d8bf5103a0da83f4b8fb3`, identified by the owner in development and selected for detached staging deployment. The owner supplied terminal results; no independent execution on the reviewer's machine is claimed. The post-checkout commit hash was not separately supplied.
+- macOS (Darwin), Python 3.12.10, pytest 9.1.1; staging database `arkkan_test` at localhost:5442; development database `arkkan_dev` at localhost:5441.
+- The CLI recovery added profile support, offline help and concise errors, and the new `type list` operation. Migrations 038 and 039 install the SQL function and reconcile access. There are 17 database operation mappings in the current baseline.
+
+### Execution and retest results
+
+| Execution | Result | Duration |
+|---|---|---|
+| Recovery baseline unit tests | 1,216 passed | 31.24 s (staging) |
+| Recovery baseline integration tests | 85 passed | 1,964.08 s |
+| Recovery baseline e2e tests | 6 passed | 396.28 s |
+| Type-list development unit suite | 1,236 passed | 33.15 s |
+| Type-list targeted integration | 3 passed | 155.86 s |
+| S5-025 targeted e2e | 1 passed, 5 deselected | 115.83 s |
+| Full regression before test-policy correction | 1,326 passed, 2 failed | 154.99 s |
+| Development unit suite after correction | 1,236 passed | 32.06 s |
+| Final staging full regression | 1,327 passed, no failures reported | 152.83 s |
+| Final targeted S5-025 with fixture tracing | 1 passed | 8.98 s |
+
+The final full suite comprised 1,236 unit, 85 integration and 6 e2e executions (91 database-suite cases confirmed by setup-plan collection). The earlier type-list e2e filter selected no tests; no pass is attributed to that filter. The final regression command was `.venv/bin/python -m pytest tests -v --durations=10`.
+
+### Failure and correction evidence
+
+S3-007 and S3-019 failed because historical upgrade tests expected 24 and 20 additional SQL functions respectively; the actual counts were 25 and 21. The existing-function preservation assertions passed, but subsequent assertions in those failed runs were not reached. The owner approved deferring formal production-version upgrade testing until a production baseline exists, retaining clean initialization, idempotency, data/configuration preservation and contract-based function tests. S3-007 was repurposed for current-version reruns; S3-019 retired. The final regression passed after the test and specification corrections. No application code change was made for that correction.
+
+### Test isolation investigation
+
+The owner supplied `--setup-plan -v` output for all 91 integration/e2e cases, demonstrating function-scoped guards and applicable preparation fixtures. The actual S5-025 run used `--setup-show --durations=0`, reporting setup 0.81 s, call 7.25 s and teardown 0.14 s, versus earlier 13.01 s, 99.54 s and 3.25 s. The fixture source review reported that real initialization, cleanup and staging safety checks remained in place. These results support continued fixture execution and isolation; the underlying cause of the performance improvement remains unconfirmed.
+
+### Manual profile verification
+
+Initial read operations failed after automated tests cleaned the staging application objects. The owner ran `scripts/init_db.py --check` (all 39 pending) and `--apply` (39 applied) on staging. Development check reported migrations 001–016 unchanged and 017–039 pending; subsequent explicit development reads succeeded. Identical initial results alone did not establish target isolation.
+
+| Manual verification | Observed outcome |
+|---|---|
+| Staging editable CLI and system-wide CLI `type list` | Seven seeded types in alphabetical order; system flags and descriptions displayed |
+| `--profile dev_admin` and `--profile stage_admin` | Both returned successful results after initialization |
+| Temporary staging-only type `profile_verification_test` | Created successfully with explicit staging profile |
+| Development `type list` after marker creation | Seven types; marker absent |
+| Staging `type list` after marker creation | Eight types; marker present and non-system |
+| `arkkan profile current` | Active selection remained `stage_admin`, localhost:5442, `arkkan_test`, postgres |
+| Staging marker deletion and listing | Deletion succeeded; seven original types remained |
+| Missing required `-t` on `resource list` | Concise error and relevant help command; no full usage dump |
+
+These are owner-reported real cross-instance results, distinct from automated parameter/role-selection coverage. No claim of automated two-instance testing is made. The staging marker was removed; no development marker was observed.
+
+### Acceptance disposition
+
+The Stage 5 technical validation gate is supported by the successful automated regression and manual evidence above. Native Linux execution remains unverified and is assigned to Phase 2 in the revised technical requirements. The three deferred CLI usability items (migration presentation, explicit profile confirmation and silent successful writes) are not implemented or counted as passed requirements. Formal owner acceptance is recorded separately in Section 12; it is not inferred from test results. Final documentation checkpoint verification remains outstanding.
+
+## 12. Phase 1 acceptance disposition (2026-12-01)
+
+The owner explicitly approved closure of Phase 1 after agreeing that the existing end-to-end validation satisfies Stage 6. Stages 4, 5 and 6 are accepted. Stages 1–3 were previously accepted. This disposition reuses actual execution evidence; no separate Stage 6 run or additional test results are claimed.
+
+| Stage 6 validation gate (Technical Requirements, Phase 1 Implementation Strategy) | Evidence reused |
+|---|---|
+| All Phase 1 acceptance tests pass on macOS | Final full regression: 1,327 passed, 152.83 seconds (Section 11). |
+| Fresh setup | S2-060 clean initialization and dry run; independent application setup in database fixtures; manual staging initialization applied all 39 migrations. |
+| Representative successful workflows | S5-025 creation, reads and metadata; S5-026 lifecycle and deletion; PROF-016 staging selection and role isolation; manual two-instance profile verification and cleanup. |
+| Representative failed workflows | S5-027 reader denial/authentication; S5-028 local failures preserve database; S5-029 database failure rollback. |
+| Setup and usage documentation | Consolidated README and Development Guide prepared and reviewed; repository installation/checkpoint not independently verified. |
+
+The cumulative suite includes 1,236 unit, 85 integration and six E2E test executions. The tested revision is the owner-supplied `8bfe00e2c21e3762759d8bf5103a0da83f4b8fb3`; staging HEAD was not separately printed after checkout. The documentation-only closure changes do not alter executable tests, SQL or application code. Linux runtime validation, production recovery and formal production upgrade testing remain deferred as specified. The cause of the speed improvement remains unconfirmed. Two historical documentation relocation checks remain open as described in the [handover](../ARKKAN_HANDOVER.md). Final repository installation and Git checkpoint verification remain outstanding; no commit or push is claimed.

@@ -21,7 +21,7 @@
 - Evidence: commands executed by the coding assistant on the owner's host,
   not owner-reported results or a separate assistant database environment.
 - Authority: [Functional Requirements](FUNCTIONAL_REQ.md),
-  [Technical Requirements](TECHNICAL_REQ.md), [Testing Governance](TESTING.md),
+  [Technical Requirements](TECHNICAL_REQ.md), [Testing Governance](TEST_STRATEGY.md),
   and [Test Specification](TEST_SPECIFICATION.md). Stage boundaries follow
   Technical Requirements, Development & Deployment / Phase 1 Implementation Strategy.
 
@@ -166,3 +166,7 @@ its manual-recovery limitations remain in its historical execution report.
 The later documentation commit must leave the tested implementation, tests and
 configuration unchanged. Any subsequent changes to those files require
 applicable testing before acceptance.
+
+## 6. Historical implementation inventory
+
+The earlier test specification recorded 21 migrations at WP2, 27 at WP3 and 36 at WP4. These are historical inventories, not current acceptance assertions or independent execution results.

@@ -10,14 +10,14 @@
 
 **Exclusions:** Document registry entries, detailed governance processes, software requirements, coding standards, test strategy, implementation history and project status.
 
-## 1. Governing Instructions
+## 1. Mandatory Rules
 
 Follow the assigned task, approved requirements and applicable governing instructions. Read the relevant project documents before undertaking work. Follow externally supplied governing instructions, including the Software Developer prompt, Software Architectural Principles and LLM Clarification Process, when applicable.
 
 For project documentation:
 
 - Comply with [DOCUMENT_GOVERNANCE.md](arkkan.wiki/DOCUMENT_GOVERNANCE.md).
-- Consult [DOCUMENT_REGISTRY.md](arkkan.wiki/DOCUMENT_REGISTRY.md) to identify document locations before creating, modifying or reviewing documentation. Read each applicable document's Document Scope section and comply with its approved boundaries. For documents awaiting scope metadata migration, use the previously approved scope decisions; consult the user if unavailable.
+- Consult [DOCUMENT_REGISTRY.md](arkkan.wiki/DOCUMENT_REGISTRY.md) to identify document locations before creating, modifying or reviewing documentation. Read each applicable document's Document Scope section and comply with its approved boundaries. If a document lacks its approved scope, consult the user before modifying it.
 - Never violate an approved document scope. Follow document governance and the applicable clarification process if no suitable scope exists or ownership is unclear.
 
 This guide and the registry do not authorize implementation, document changes or advancement to another project stage.
@@ -30,8 +30,8 @@ Select documents according to the assigned objective and scope. The following se
 |---|---|
 | Understand or use the project | `README.md`; applicable interface or operational sections in `TECHNICAL_REQ.md` if further detail is needed. |
 | Analyze requirements or design | `README.md`, `FUNCTIONAL_REQ.md`, `TECHNICAL_REQ.md`; applicable conventions and testing governance. |
-| Implement or maintain software | `FUNCTIONAL_REQ.md`, `TECHNICAL_REQ.md`, `CODING_CONVENTIONS.md`, `TESTING.md`, `DEVELOPMENT.md`, `TEST_SPECIFICATION.md`; applicable test execution reports. |
-| Design, execute, or review tests | `FUNCTIONAL_REQ.md`, `TECHNICAL_REQ.md`, `TESTING.md`, `CODING_CONVENTIONS.md`, `TEST_SPECIFICATION.md`, `DEVELOPMENT.md`; applicable test execution reports. |
+| Implement or maintain software | `FUNCTIONAL_REQ.md`, `TECHNICAL_REQ.md`, `CODING_CONVENTIONS.md`, `TEST_STRATEGY.md`, `DEVELOPMENT.md`, `TEST_SPECIFICATION.md`; applicable test execution reports. |
+| Design, execute, or review tests | `FUNCTIONAL_REQ.md`, `TECHNICAL_REQ.md`, `TEST_STRATEGY.md`, `CODING_CONVENTIONS.md`, `TEST_SPECIFICATION.md`, `DEVELOPMENT.md`; applicable test execution reports. |
 | Evaluate deferred improvements or prepare future work | `BACKLOG.md`; applicable functional and technical requirements and governing documents. |
 | Create, modify, or review documentation | `DOCUMENT_GOVERNANCE.md`, `DOCUMENT_REGISTRY.md`, the target document (if it exists), and its applicable authoritative sources. |
 

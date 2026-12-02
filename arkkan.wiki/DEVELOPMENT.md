@@ -510,7 +510,7 @@ After automated database suites have finished, use read-only CLI operations agai
 .venv/bin/arkkan --profile PROFILE type list
 ```
 
-Replace `PROFILE` with each of the intended profile names. Use read-only observations that distinguish the targets to verify that the actual operations reached the intended instances. Matching successful listings alone are not proof of cross-instance targeting. Report the verification as inconclusive if the available evidence cannot distinguish the targets. Do not change either database solely to establish this check. Use the CLI help for profile setup and syntax.
+Replace `PROFILE` with each of the intended profile names. Use read-only observations that distinguish the targets to verify that the actual operations reached the intended instances. Matching successful listings alone are not proof of cross-instance targeting. If identical data prevents verification, obtain explicit authorization for a temporary staging-only marker as specified in `TECHNICAL_REQ.md` and the manual case in `TEST_SPECIFICATION.md`. Verify staging before creating or removing the marker, compare both profiles, verify the active selection remains unchanged, and verify marker removal. Never modify development solely for this check. Without distinguishing evidence, report the verification as inconclusive. Use the CLI help for profile setup and syntax.
 
 ## Project Documentation
 

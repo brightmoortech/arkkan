@@ -17,7 +17,7 @@
 - Branch: `main`
 - Validation environment: macOS (Darwin), Python 3.12.10, pytest 9.1.1
 - Evidence: terminal output supplied by the project owner, including bootstrap, test results, staged-file verification, and Git checkpoint status.
-- Governing documents: `TESTING.md`, `TEST_SPECIFICATION.md`, and `TECHNICAL_REQ.md`.
+- Governing documents: `TEST_STRATEGY.md`, `TEST_SPECIFICATION.md`, and `TECHNICAL_REQ.md`.
 
 ## 1. Execution
 
@@ -110,4 +110,4 @@ The project owner's `git log -1 --oneline` showed `0d7b000 (HEAD -> main, origin
 
 No PostgreSQL connection, schema, authentication, SQL API, or CLI functionality was tested. These are outside Stage 1 and are not counted as unexecuted required Stage 1 tests. Actual libpq defaults and password-file behavior remain for the relevant later stages.
 
-Stage 1 technical validation passed. No unresolved Stage 1 test failures were reported. The staged-file list, clean working tree, and checkpoint reference support repository verification, but the final commit contents have not been independently inspected against the tested implementation. The checkpoint-content verification required by `TESTING.md` therefore remains pending; this report does not assert that all stage acceptance prerequisites have been satisfied. This report records the tested implementation checkpoint, not the subsequent commit that will retain the report itself. Formal user acceptance and authorization to advance remain pending.
+Stage 1 technical validation passed. No unresolved Stage 1 test failures were reported. The staged-file list, clean working tree, and checkpoint reference support repository verification, but the final commit contents have not been independently inspected against the tested implementation. The checkpoint-content verification required by `TEST_STRATEGY.md` therefore remains pending; this report does not assert that all stage acceptance prerequisites have been satisfied. This report records the tested implementation checkpoint, not the subsequent commit that will retain the report itself. Formal user acceptance and authorization to advance remain pending.

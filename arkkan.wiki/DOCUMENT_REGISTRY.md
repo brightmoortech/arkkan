@@ -12,7 +12,7 @@
 
 ## Document Inventory
 
-Displayed paths are relative to the repository root; link targets are relative to this document. Read each document’s Document Scope section for its approved boundaries; follow the project instructions for documents not yet carrying this section.
+Displayed paths are relative to the repository root; link targets are relative to this document. Read each document’s Document Scope section for its approved boundaries; follow the project instructions if a document lacks its approved scope.
 
 | Document | Purpose |
 |---|---|
