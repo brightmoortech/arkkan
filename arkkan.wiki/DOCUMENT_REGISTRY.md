@@ -17,6 +17,7 @@ Displayed paths are relative to the repository root; link targets are relative t
 | Document | Purpose |
 |---|---|
 | [README.md](../README.md) | Enable users to understand, install, configure and operate arkkan. |
+| [arkkan.wiki/ARKKAN_VISION_AND_ROADMAP.md](ARKKAN_VISION_AND_ROADMAP.md) | Establish arkkan's long-term strategic direction, rationale and evolution roadmaps to guide future investment decisions. |
 | [arkkan.wiki/FUNCTIONAL_REQ.md](FUNCTIONAL_REQ.md) | Define what arkkan must do and the business rules governing its behavior. |
 | [arkkan.wiki/TECHNICAL_REQ.md](TECHNICAL_REQ.md) | Define how arkkan must be designed and implemented to satisfy its functional requirements. |
 | [arkkan.wiki/CODING_CONVENTIONS.md](CODING_CONVENTIONS.md) | Ensure consistency, readability and maintainability across the codebase and its user-facing interfaces. |
